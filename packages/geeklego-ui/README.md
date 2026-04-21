@@ -1,0 +1,270 @@
+# Geeklego
+
+**An open-source, design-system-first React component library built on Tailwind CSS v4.**
+
+Geeklego ships three things in one package: a fully-specified design system, a growing library of pre-built React components, and an AI generation skill so Claude Code can produce new components that follow the exact same rules — automatically.
+
+---
+
+## What Makes Geeklego Different
+
+Most component libraries define components first and bolt a design system on later. Geeklego inverts that. The design system is **completely defined before a single component is written**. Components are an expression of the design system — not the other way around.
+
+This means:
+
+- You never style a component directly. You define the system, and the component inherits from it.
+- Every visual value — colour, spacing, radius, shadow, motion — flows from a single source of truth: `design-system/geeklego.css`.
+- Swapping themes (light → dark → brand) is a one-attribute change on any ancestor element.
+
+Geeklego is **not** a Shadcn converter. It does not use `cn()`, `cva`, or Tailwind arbitrary values. It has its own architecture, its own token system, its own identity.
+
+---
+
+## What's Included
+
+| Package | Description |
+|---|---|
+| **Design System** | `design-system/geeklego.css` — a Tailwind v4 `@theme` file that is the single source of truth for all visual values |
+| **Component Library** | `components/` — pre-built React components that use only Tailwind classes generated from those tokens |
+| **Token Editor App** | `app/` — a local web app for editing colours, typography, and spacing, then exporting `geeklego.css` |
+| **AI Generation Skill** | `.claude/skills/component-builder/SKILL.md` — instructs Claude Code to generate new components that follow every rule in this system |
+
+---
+
+## Tech Stack
+
+| Tool | Version | Role |
+|---|---|---|
+| React | 19 | Component framework and token editor UI |
+| TypeScript | 5.7+ | Type safety across components and the app |
+| Tailwind CSS | v4.2 | Styling engine — all component styles are Tailwind classes driven by tokens |
+| Vite | 6 | Dev server and build tool |
+| Storybook | 10 | Component documentation and visual testing |
+| Vitest | 4.1 | Unit and integration testing |
+| Playwright | 1.58 | Headless browser testing via `@vitest/browser-playwright` |
+| lucide-react | 0.577 | Icon library used across components |
+| npm | — | Package manager |
+
+No other styling libraries. No `styled-components`, no `emotion`, no CSS modules, no `clsx`, no `cva`.
+
+---
+
+## Project Structure
+
+```
+geeklego/
+├── design-system/
+│   ├── geeklego.css              ← single source of truth for all tokens (~1,900 lines)
+│   └── geeklego.default.css      ← default/backup copy
+│
+├── components/
+│   ├── atoms/                    ← Button, Avatar, Divider, NavItem, BreadcrumbItem, Item, Select
+│   ├── molecules/                ← Breadcrumb
+│   ├── organisms/                ← Sidebar, AreaChart, BarChart
+│   ├── templates/                ← (planned)
+│   └── utils/
+│       ├── keyboard/             ← useRovingTabindex, useFocusTrap, useEscapeDismiss, useClickOutside
+│       ├── accessibility/        ← aria-helpers.ts (ARIA attribute helper functions)
+│       └── StructuredData/       ← JSON-LD injector for Schema.org (L4+ templates)
+│
+├── app/                          ← Token editor (runs via npm run dev)
+│   ├── src/
+│   │   ├── components/           ← PrimitivesTab, SemanticsTab, TypographyTab, ResponsiveTab, etc.
+│   │   ├── utils/                ← cssGenerator, componentTokenParser, tokenValidator, colorUtils
+│   │   └── data/tokens.ts
+│   └── dist/
+│
+├── .claude/
+│   ├── agents/ui-engineer/       ← AI agent for advanced component engineering
+│   ├── skills/
+│   │   ├── component-builder/    ← AI generation rules + references
+│   │   ├── figma-sync/           ← Figma design integration
+│   │   └── screenshot-workflow/  ← Screenshot automation
+│   └── references/               ← Variant guide, semantic HTML guide, cross-browser compat, worked examples
+│
+├── .storybook/                   ← Storybook configuration (A11y addon, Vitest integration)
+├── stories/                      ← Root-level stories (design system showcase)
+├── scripts/                      ← Token validation utility
+└── CLAUDE.md                     ← Full project instructions for AI agents
+```
+
+---
+
+## Getting Started
+
+```bash
+# Install dependencies
+npm install
+
+# Start the token editor app (http://localhost:5173)
+npm run dev
+
+# Start Storybook to browse components (http://localhost:6006)
+npm run storybook
+
+# Run tests
+npx vitest
+
+# Type-check
+npx tsc --noEmit
+```
+
+---
+
+## Design System Architecture
+
+Geeklego uses a **2-tier token architecture** with AI-generated component tokens layered on top.
+
+```
+Tier 1 — Primitives   raw values defined in @theme
+               ↓
+Tier 2 — Semantics    purpose-driven aliases defined in :root
+               ↓
+         Component tokens   generated by the AI skill when a component is first created
+               ↓
+         Tailwind classes   components only ever reference component tokens
+```
+
+The chain is strict: **primitive → semantic → component token → Tailwind class**. No level is ever skipped. No value is ever hardcoded.
+
+### Token Groups Available
+
+- **Colors** — backgrounds, surfaces, text, borders, actions, status states, interactive states, data series (7 palette slots for visualisation)
+- **Spacing** — component spacing (xs–xl, fixed across viewports) and layout spacing (xs–xl, responsive)
+- **Sizing** — component heights (24–56px), icon sizes (12–48px), avatar sizes (20–80px)
+- **Radius** — from `none` to `full`
+- **Motion** — interaction, transition, and enter durations with default, emphasis, and spring easings
+- **Border widths** — hairline through thick, plus interactive and focus-ring
+- **Typography** — display, heading, body, label, caption, overline, code, and button scales — all as utility classes with responsive variants
+- **Content flexibility** — truncation, clamping, container sizing, and empty state utilities
+- **Accessibility** — touch target minimums, skip links, screen reader utilities
+- **Performance** — CSS containment, content-visibility, and will-change utilities
+
+### Theme Support
+
+Every colour token works across three themes, switched by a single data attribute:
+
+```html
+<div data-theme="light"> … </div>
+<div data-theme="dark"> … </div>
+<div data-theme="brand"> … </div>
+```
+
+Light and dark modes reserve shadows exclusively for floating overlays (dropdowns, modals, tooltips, popovers).
+
+---
+
+## Component Architecture
+
+Components are organised in a strict 5-level hierarchy:
+
+| Level | Name | Rule |
+|---|---|---|
+| L1 | Atoms | No component imports — tokens and Tailwind only |
+| L2 | Molecules | Import L1 atoms only |
+| L3 | Organisms | Import L2 molecules and L1 atoms |
+| L4 | Templates | Import L3 organisms and lower |
+| L5 | Pages | Import L4 templates and lower |
+
+Every component consists of exactly 5 files:
+
+```
+ComponentName/
+├── ComponentName.tsx          ← implementation
+├── ComponentName.types.ts     ← TypeScript interfaces
+├── ComponentName.stories.tsx  ← 8 Storybook stories (Default, Variants, Sizes, States, DarkMode, BrandMode, Playground, Accessibility)
+├── README.md                  ← props table, token list, keyboard interactions, accessibility
+└── mock-data.json             ← test and preview data
+```
+
+### Components Built So Far
+
+| Component | Level | Description |
+|---|---|---|
+| Button | Atom (L1) | Primary, secondary, ghost, destructive, accent variants with 5 sizes |
+| Avatar | Atom (L1) | Image, initials, and icon variants with Schema.org ImageObject support |
+| Divider | Atom (L1) | Horizontal and vertical dividers with label support |
+| NavItem | Atom (L1) | Navigation items with active/disabled states and Schema.org SiteNavigationElement |
+| BreadcrumbItem | Atom (L1) | Individual breadcrumb links with Schema.org ListItem microdata |
+| Item | Atom (L1) | Generic list item with leading/trailing slots |
+| Select | Atom (L1) | Dropdown select with keyboard navigation |
+| Breadcrumb | Molecule (L2) | Composed breadcrumb trail with Schema.org BreadcrumbList |
+| Sidebar | Organism (L3) | Compound component with Header, Group, Content, and Footer slots |
+| AreaChart | Organism (L3) | Data visualisation with metrics, tooltip, and legend |
+| BarChart | Organism (L3) | Data visualisation with metrics, tooltip, and legend |
+
+### Utility Modules
+
+| Utility | Purpose |
+|---|---|
+| `useRovingTabindex` | Arrow-key navigation within focusable groups (tabs, menus, nav lists) |
+| `useFocusTrap` | Trap focus inside modal/dialog overlays |
+| `useEscapeDismiss` | Close overlays on Escape key |
+| `useClickOutside` | Close floating panels on outside click |
+| ARIA helpers | Stateless functions for consistent ARIA attributes (`getDisclosureProps`, `getLoadingProps`, `getDisabledProps`, etc.) |
+| StructuredData | JSON-LD `<script>` injector for Schema.org at the template/page level |
+
+---
+
+## Styling Rules
+
+Components are styled exclusively with Tailwind class names that reference CSS custom properties:
+
+```tsx
+// Correct
+<button className="bg-[var(--button-bg)] text-[var(--button-text)] h-[var(--button-height-md)] px-[var(--button-padding-x-md)] rounded-[var(--button-radius)] text-button-md">
+  {children}
+</button>
+```
+
+- No inline `style` props
+- No hardcoded colour, size, or spacing values
+- No arbitrary Tailwind values like `bg-[#6366f1]` or `h-[40px]`
+- No `clsx`, `cva`, or `cn()` utilities
+- Tailwind v4.2 requires the full `var()` wrapper — bare `bg-[--token]` does not resolve correctly
+
+---
+
+## Accessibility
+
+Geeklego is built for WCAG 2.2 AA compliance from the ground up:
+
+- Every interactive element meets the 24×24px minimum touch target (WCAG 2.5.8)
+- Semantic HTML first, ARIA second — `<button>` for actions, `<a>` for navigation, `<nav>`/`<aside>`/`<main>` for landmarks
+- Keyboard hooks for roving tabindex, focus trapping, escape dismiss, and click-outside patterns
+- Every component includes an Accessibility story tested with the Storybook A11y addon (axe-core)
+- `prefers-reduced-motion`, `forced-colors`, and `prefers-contrast: more` handled at the design system level
+
+---
+
+## AI-Assisted Component Generation
+
+Geeklego includes a Claude Code skill that knows the full design system and all component rules. When asked to generate a new component, it follows this sequence automatically:
+
+1. Reads `design-system/geeklego.css` to understand existing tokens
+2. Classifies the component (which level? what dependencies?)
+3. Writes component tokens into `geeklego.css` before touching any component file
+4. Creates all 5 component files following every naming and styling rule
+5. Runs accessibility and performance audits before finalising
+6. Verifies relative imports and token chain integrity
+
+This means AI-generated components are indistinguishable from hand-written ones.
+
+---
+
+## Schema.org Structured Data
+
+Components that map to semantic entities support opt-in Schema.org markup via a `schema` prop. When enabled, components emit Microdata attributes (`itemScope`, `itemType`, `itemProp`) with zero DOM overhead when disabled. Page-level structured data uses JSON-LD via the `StructuredData` utility.
+
+Currently supported: Breadcrumb (BreadcrumbList), BreadcrumbItem (ListItem), NavItem (SiteNavigationElement), Avatar (ImageObject), Sidebar (WPSideBar).
+
+---
+
+## License
+
+Open source. See [LICENSE](./LICENSE) for details.
+
+---
+
+*Stack: React 19 · TypeScript 5.7 · Tailwind CSS v4.2 · Storybook 10 · Vite 6*
+*Last updated: March 2026*

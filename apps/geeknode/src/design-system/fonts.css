@@ -1,0 +1,19 @@
+/* Font loading for GeekNode.
+ *
+ * Fonts are loaded via <link rel="stylesheet"> in apps/geeknode/index.html
+ * (with preconnect) — this gives us better first-paint performance than a
+ * CSS @import and avoids the "all @imports must precede other rules" warning.
+ *
+ * Families in use:
+ *   --font-family-display  → Bodoni Moda   (hero / H1)
+ *   --font-family-sans     → General Sans*, falls back to Inter
+ *   --font-family-body     → Inter
+ *   --font-family-mono     → JetBrains Mono
+ *
+ * *General Sans is not on Google Fonts. It falls back to Inter until we
+ *  self-host it under apps/geeknode/public/fonts/ (follow-up task).
+ */
+
+.font-display {
+  font-family: var(--font-family-display);
+}

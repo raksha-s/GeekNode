@@ -1,0 +1,48 @@
+# DECISIONS.md
+
+Locked architectural decisions and forced moves for GeekNode. Append new rows; never silently overwrite. Each entry has a date, decision, and rationale.
+
+## Phase 0 — Project identity
+
+| # | Decision | Rationale |
+|---|---|---|
+| D1 | Product name: **GeekNode** (was "SIMIC" in brief) | Raksha's choice, 2026-04-21 |
+| D2 | Hosting: **Vercel** | Edge Functions give us safe server-side Claude calls + first-class Vite support |
+| D3 | Repo: `raksha-s/GeekNode` (public GitHub) | Raksha owns the remote |
+| D4 | `@geeklego/ui` consumption: **Option B — vendored as local workspace package** at `packages/geeklego-ui/` | Keeps GeekNode a single standalone repo, lets us patch the package.json without touching the upstream monorepo |
+
+## Phase 1 — Forced moves from the brief
+
+The brief specified a certain stack; the vendored `@geeklego/ui` package forces deviations. Each "F-row" is a required move, not a preference.
+
+| # | Brief said | Reality | Reason |
+|---|---|---|---|
+| F1 | Vite 5 | **Vite 6.3** | `@geeklego/ui` peer deps require Vite 6; downgrading would break its Storybook/Vitest setup |
+| F2 | Raw `:root { --var: ... }` CSS variables | **Tailwind v4 `@theme` directive** in a GeekNode theme overlay | `@geeklego/ui` uses `@theme` natively; mixing raw `:root` vars would bypass its tokens |
+| F3 | Fonts via global CSS | **Bodoni Moda + General Sans added as new primitives** in `geeknode-theme.css`, overlaid on top of `@geeklego/ui/styles` | Keeps the vendored package untouched while giving GeekNode its own display/sans voice |
+
+## Phase 1 — Real architecture choices
+
+| # | Decision | Rationale |
+|---|---|---|
+| Z1 | GeekNode product components follow the **5-file pattern** (Option Z): `.tsx`, `.types.ts`, `.stories.tsx`, `README.md`, `mock-data.json` | Consistency with `@geeklego/ui`. Raksha chose this over the simpler 3-file flat atomic pattern (Option Y) |
+| Z2 | **Theme overlay pattern:** `apps/geeknode/src/design-system/geeknode-theme.css` imports `@geeklego/ui/styles` first, then declares its own primitives and re-declares semantic tokens to override | Never edit vendored package; clean layering matches the `geeklego-site` pattern |
+| Z3 | Anthropic SDK is **server-side only** via Vercel Edge Functions at `apps/geeknode/api/**/*.ts` | API key must never reach the browser; Edge runtime is fast + cheap |
+| Z4 | Icons: **lucide-react exclusively** | Already in `@geeklego/ui`; one icon library avoids drift |
+
+## Dependency adds
+
+All dependency additions must be logged here with a one-line reason before installation. Format:
+
+| Date | Package | Where | Reason |
+|---|---|---|---|
+| 2026-04-21 | `@anthropic-ai/sdk` | `apps/geeknode` | Server-side Claude calls from Edge Functions |
+| 2026-04-21 | `@xyflow/react` | `apps/geeknode` | Graph canvas for the simulation view |
+| 2026-04-21 | `zustand`, `immer` | `apps/geeknode` | App state + dirty tracking |
+| 2026-04-21 | `@tanstack/react-router` | `apps/geeknode` | File-based routing |
+| 2026-04-21 | `react-hook-form`, `zod`, `@hookform/resolvers` | `apps/geeknode` | Forms + schema validation |
+| 2026-04-21 | `framer-motion` | `apps/geeknode` | Motion (used sparingly) |
+| 2026-04-21 | `react-dropzone` | `apps/geeknode` | File upload UX |
+| 2026-04-21 | `pdfjs-dist` | `apps/geeknode` | Parsing uploaded PDFs |
+| 2026-04-21 | `html-to-image` | `apps/geeknode` | Export graph as image |
+| 2026-04-21 | `react-resizable-panels` | `apps/geeknode` | Split-pane layout |

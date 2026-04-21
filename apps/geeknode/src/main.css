@@ -1,0 +1,27 @@
+/* Order matters — @geeklego/ui first (primitives + semantics + typography utilities),
+   GeekNode overlay second (overrides semantics + adds product-only primitives),
+   fonts last so @font-face is active before @theme consumes them. */
+@import "@geeklego/ui/styles";
+@import "./design-system/geeknode-theme.css";
+@import "./design-system/fonts.css";
+
+/* Tell Tailwind v4 where to find class usages in the vendored package. */
+@source "../../../packages/geeklego-ui/components";
+
+/* Dark mode: data-theme="dark" attribute on <html>, not prefers-color-scheme.
+   Mirrors the pattern in @geeklego/ui and geeklego-site. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+html,
+body,
+#root {
+  min-block-size: 100svh;
+}
+
+body {
+  font-family: var(--font-family-sans);
+  color: var(--site-fg);
+  background-color: var(--site-bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}

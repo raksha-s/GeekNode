@@ -1,0 +1,71 @@
+/* GeekNode theme overlay.
+ *
+ * This file is the ONLY place GeekNode-specific design tokens live.
+ * Loaded AFTER @geeklego/ui/styles in main.css so it can override
+ * semantic tokens without forking the vendored package.
+ *
+ * Layering:
+ *   1. @theme  — adds NEW primitives (GeekNode palette + graph semantics + fonts)
+ *   2. :root   — re-declares SEMANTIC tokens so the app uses GeekNode colors
+ *   3. [data-theme="dark"] — dark-mode overrides
+ *
+ * Never hardcode. Never reference primitives directly from components — go
+ * through a semantic token (or a component token that aliases a semantic).
+ */
+
+@theme {
+  /* --- GeekNode palette primitives (brief §design-tokens) --- */
+  --color-cloud-dancer: #f0eee9;       /* near-white canvas */
+  --color-nordic-breeze: #d3dde7;      /* cool neutral */
+  --color-duranta-yellow: #d8e63c;     /* accent / highlight */
+  --color-light-violet: #d6b4fc;       /* secondary accent */
+  --color-intergalactic: #273287;      /* primary brand */
+  --color-tetsu-kon-blue: #17184b;     /* deepest ink */
+
+  /* --- Graph node semantic primitives --- */
+  --node-success: #4ade80;
+  --node-friction: #fb923c;
+  --node-dropoff: #ef4444;
+  --node-hesitation: #a78bfa;
+
+  /* --- Font families --- */
+  --font-family-display: "Bodoni Moda", "Bodoni Moda SC", ui-serif, Georgia, serif;
+  --font-family-sans: "General Sans", Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-family-body: Inter, ui-sans-serif, system-ui, sans-serif;
+  --font-family-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* --- Semantic tokens — overrides @geeklego/ui defaults for the GeekNode look --- */
+:root {
+  /* Site surfaces */
+  --site-bg: var(--color-cloud-dancer);
+  --site-bg-muted: var(--color-nordic-breeze);
+  --site-surface: #ffffff;
+  --site-fg: var(--color-tetsu-kon-blue);
+  --site-fg-muted: color-mix(in srgb, var(--color-tetsu-kon-blue) 65%, transparent);
+  --site-border: color-mix(in srgb, var(--color-tetsu-kon-blue) 12%, transparent);
+
+  /* Brand / action */
+  --site-brand: var(--color-intergalactic);
+  --site-brand-contrast: var(--color-cloud-dancer);
+  --site-accent: var(--color-duranta-yellow);
+  --site-accent-secondary: var(--color-light-violet);
+
+  /* Graph node colors (semantic aliases used by GraphCanvas + legend) */
+  --node-color-success: var(--node-success);
+  --node-color-friction: var(--node-friction);
+  --node-color-dropoff: var(--node-dropoff);
+  --node-color-hesitation: var(--node-hesitation);
+}
+
+[data-theme="dark"] {
+  --site-bg: var(--color-tetsu-kon-blue);
+  --site-bg-muted: color-mix(in srgb, var(--color-tetsu-kon-blue) 85%, #000);
+  --site-surface: color-mix(in srgb, var(--color-tetsu-kon-blue) 92%, #fff 8%);
+  --site-fg: var(--color-cloud-dancer);
+  --site-fg-muted: color-mix(in srgb, var(--color-cloud-dancer) 65%, transparent);
+  --site-border: color-mix(in srgb, var(--color-cloud-dancer) 14%, transparent);
+
+  --site-brand: var(--color-light-violet);
+  --site-brand-contrast: var(--color-tetsu-kon-blue);
+}

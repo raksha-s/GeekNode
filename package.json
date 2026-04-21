@@ -1,0 +1,19 @@
+{
+  "name": "geeknode-monorepo",
+  "version": "0.0.0",
+  "private": true,
+  "description": "GeekNode — design-time user behavior simulator for UI/UX designers",
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @geeknode/app dev",
+    "build": "pnpm --filter @geeklego/ui build && pnpm --filter @geeknode/app build",
+    "lint": "pnpm --filter @geeknode/app lint",
+    "typecheck": "pnpm --filter @geeknode/app typecheck",
+    "storybook": "pnpm --filter @geeklego/ui storybook",
+    "test": "pnpm --filter @geeklego/ui test"
+  }
+}
