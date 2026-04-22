@@ -21,6 +21,7 @@ The brief specified a certain stack; the vendored `@geeklego/ui` package forces 
 | F2 | Raw `:root { --var: ... }` CSS variables | **Tailwind v4 `@theme` directive** in a GeekNode theme overlay | `@geeklego/ui` uses `@theme` natively; mixing raw `:root` vars would bypass its tokens |
 | F3 | Fonts via global CSS | **Bodoni Moda + General Sans added as new primitives** in `geeknode-theme.css`, overlaid on top of `@geeklego/ui/styles` | Keeps the vendored package untouched while giving GeekNode its own display/sans voice |
 | F4 | Edge Functions under `apps/geeknode/api/**` | **Edge Functions under `/api/**` at repo root** | Vercel auto-detects Edge Functions only from `/api/` at the deployment root (where `vercel.json` lives). Subfolder `api/` is invisible to the platform without Root-Directory gymnastics that break the pnpm workspace. Trade-off: repo layout now splits "client at `apps/geeknode/src`" from "server at `/api`" — acceptable because the boundary is clearer, not worse. |
+| F5 | Strict `noUnusedLocals` + `noUnusedParameters` on app code | **Off in `apps/geeknode/tsconfig.json`; ESLint's `@typescript-eslint/no-unused-vars` handles app-code hygiene instead** | `@geeklego/ui`'s own `tsconfig.json` intentionally omits these flags (its types/components are checked by Storybook + Vite, not `tsc --noEmit`). When our app imports from `@geeklego/ui`, tsc walks into those sources and flags pre-existing unused type/import declarations in vendored files we shouldn't casually edit. ESLint already enforces the same rule on *our* code with `argsIgnorePattern: "^_"`, so no real coverage is lost. |
 
 ## Phase 1 — Real architecture choices
 
@@ -47,3 +48,4 @@ All dependency additions must be logged here with a one-line reason before insta
 | 2026-04-21 | `pdfjs-dist` | `apps/geeknode` | Parsing uploaded PDFs |
 | 2026-04-21 | `html-to-image` | `apps/geeknode` | Export graph as image |
 | 2026-04-21 | `react-resizable-panels` | `apps/geeknode` | Split-pane layout |
+| 2026-04-22 | `globals` | `apps/geeknode` (devDep) | Required by the flat `eslint.config.js` scaffolded in Phase 1 but never installed as a direct dep. Fix for `ERR_MODULE_NOT_FOUND` when running `pnpm lint`. |

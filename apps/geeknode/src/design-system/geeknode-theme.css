@@ -69,3 +69,19 @@
   --site-brand: var(--color-light-violet);
   --site-brand-contrast: var(--color-tetsu-kon-blue);
 }
+
+/* Dot-grid canvas (brief §2.4) — paired background-color + radial-gradient dots.
+   The dot color is a CSS var so it flips with data-theme. Pairs with React Flow
+   <Background variant="dots" gap={24} size={1} /> when used inside the graph. */
+:root {
+  --dot-color: color-mix(in srgb, var(--color-tetsu-kon-blue) 12%, transparent);
+}
+[data-theme="dark"] {
+  --dot-color: color-mix(in srgb, var(--color-cloud-dancer) 10%, transparent);
+}
+.dot-canvas {
+  background-color: var(--site-bg);
+  background-image: radial-gradient(circle, var(--dot-color) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-position: 0 0;
+}

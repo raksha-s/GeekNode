@@ -1,0 +1,30 @@
+{
+  "default": {
+    "variant": "ghost",
+    "size": "md"
+  },
+  "variants": [
+    { "variant": "ghost",   "size": "md" },
+    { "variant": "outline", "size": "md" },
+    { "variant": "secondary", "size": "md" }
+  ],
+  "sizes": [
+    { "variant": "ghost", "size": "xs" },
+    { "variant": "ghost", "size": "sm" },
+    { "variant": "ghost", "size": "md" },
+    { "variant": "ghost", "size": "lg" },
+    { "variant": "ghost", "size": "xl" }
+  ],
+  "states": {
+    "disabled": { "variant": "ghost", "size": "md", "disabled": true }
+  },
+  "edge_cases": [
+    {
+      "label": "Custom labels for localized apps",
+      "variant": "ghost",
+      "size": "md",
+      "labelToLight": "Tema claro",
+      "labelToDark": "Tema oscuro"
+    }
+  ]
+}

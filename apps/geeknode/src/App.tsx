@@ -1,15 +1,20 @@
+import { ThemeToggle } from "@/components/atoms/ThemeToggle/ThemeToggle";
+
 export function App() {
   return (
-    <main className="min-h-svh bg-[var(--site-bg)] text-[var(--site-fg)] flex items-center justify-center p-[var(--spacing-8)]">
-      <section className="max-w-xl text-center space-y-[var(--spacing-6)]">
+    <main className="dot-canvas min-h-svh text-[var(--site-fg)] flex flex-col p-[var(--spacing-8)]">
+      <nav aria-label="Global" className="flex items-center justify-end">
+        <ThemeToggle />
+      </nav>
+      <section className="m-auto max-w-xl text-center space-y-[var(--spacing-6)]">
         <p className="text-body-sm uppercase tracking-widest text-[var(--site-fg-muted)]">
-          GeekNode — Phase 1
+          GeekNode — Phase 2
         </p>
         <h1 className="font-display text-[var(--font-size-56)] leading-tight">
-          Hello, simulated humans.
+          Tokens, theme, and dot-grid — wired.
         </h1>
         <p className="text-body-md text-[var(--site-fg-muted)]">
-          Scaffold is live. Tokens wired. Ready for Phase 2.
+          Toggle the theme in the top-right. Background is the shared dot-canvas.
         </p>
       </section>
     </main>
