@@ -3,10 +3,5 @@
   "buildCommand": "pnpm build",
   "installCommand": "pnpm install --frozen-lockfile",
   "outputDirectory": "apps/geeknode/dist",
-  "framework": "vite",
-  "functions": {
-    "apps/geeknode/api/**/*.ts": {
-      "runtime": "edge"
-    }
-  }
+  "framework": "vite"
 }
