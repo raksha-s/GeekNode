@@ -21,7 +21,7 @@ The canonical execution brief is `SIMIC_BUILD_BRIEF.md` at the repo root. Phases
 - TanStack Router (file-based), Zustand + Immer, React Hook Form + Zod
 - @xyflow/react for the graph canvas
 - lucide-react — exclusive icon library
-- Anthropic SDK — **server-side only** via Vercel Edge Functions at `apps/geeknode/api/**`. Never import from the client. Never prefix the key with `VITE_`.
+- Anthropic SDK — **server-side only** via Vercel Edge Functions at `api/**` (repo root, required by Vercel auto-detection — see DECISIONS.md F4). Never import from the client. Never prefix the key with `VITE_`.
 
 ## Design system rules
 

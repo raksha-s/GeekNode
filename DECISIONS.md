@@ -20,6 +20,7 @@ The brief specified a certain stack; the vendored `@geeklego/ui` package forces 
 | F1 | Vite 5 | **Vite 6.3** | `@geeklego/ui` peer deps require Vite 6; downgrading would break its Storybook/Vitest setup |
 | F2 | Raw `:root { --var: ... }` CSS variables | **Tailwind v4 `@theme` directive** in a GeekNode theme overlay | `@geeklego/ui` uses `@theme` natively; mixing raw `:root` vars would bypass its tokens |
 | F3 | Fonts via global CSS | **Bodoni Moda + General Sans added as new primitives** in `geeknode-theme.css`, overlaid on top of `@geeklego/ui/styles` | Keeps the vendored package untouched while giving GeekNode its own display/sans voice |
+| F4 | Edge Functions under `apps/geeknode/api/**` | **Edge Functions under `/api/**` at repo root** | Vercel auto-detects Edge Functions only from `/api/` at the deployment root (where `vercel.json` lives). Subfolder `api/` is invisible to the platform without Root-Directory gymnastics that break the pnpm workspace. Trade-off: repo layout now splits "client at `apps/geeknode/src`" from "server at `/api`" — acceptable because the boundary is clearer, not worse. |
 
 ## Phase 1 — Real architecture choices
 
@@ -27,7 +28,7 @@ The brief specified a certain stack; the vendored `@geeklego/ui` package forces 
 |---|---|---|
 | Z1 | GeekNode product components follow the **5-file pattern** (Option Z): `.tsx`, `.types.ts`, `.stories.tsx`, `README.md`, `mock-data.json` | Consistency with `@geeklego/ui`. Raksha chose this over the simpler 3-file flat atomic pattern (Option Y) |
 | Z2 | **Theme overlay pattern:** `apps/geeknode/src/design-system/geeknode-theme.css` imports `@geeklego/ui/styles` first, then declares its own primitives and re-declares semantic tokens to override | Never edit vendored package; clean layering matches the `geeklego-site` pattern |
-| Z3 | Anthropic SDK is **server-side only** via Vercel Edge Functions at `apps/geeknode/api/**/*.ts` | API key must never reach the browser; Edge runtime is fast + cheap |
+| Z3 | Anthropic SDK is **server-side only** via Vercel Edge Functions at `/api/**/*.ts` (repo root, see F4) | API key must never reach the browser; Edge runtime is fast + cheap |
 | Z4 | Icons: **lucide-react exclusively** | Already in `@geeklego/ui`; one icon library avoids drift |
 
 ## Dependency adds
