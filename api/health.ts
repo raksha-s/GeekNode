@@ -4,14 +4,11 @@
 // IMPORTANT: Never import @anthropic-ai/sdk or read ANTHROPIC_API_KEY outside
 // this /api directory. Any file inside apps/geeknode/src/ runs in the browser.
 
-export const config = { runtime: "edge" } as const;
+export const config = { runtime: "edge" };
 
-export default async function handler(_request: Request): Promise<Response> {
+export default async function handler() {
   return new Response(
     JSON.stringify({ ok: true, service: "geeknode", phase: 1 }),
-    {
-      status: 200,
-      headers: { "content-type": "application/json" },
-    }
+    { status: 200, headers: { "content-type": "application/json" } }
   );
 }
