@@ -28,6 +28,19 @@
   --node-dropoff: #ef4444;
   --node-hesitation: #a78bfa;
 
+  /* --- GeekNode "geek-violet" ramp (extends palette for primary CTA).
+   *     Bright saturated indigo, between intergalactic (too navy) and
+   *     light-violet (too pastel). Read in both light + dark themes. */
+  --color-geek-violet-400: #818cf8;
+  --color-geek-violet-500: #6366f1;
+  --color-geek-violet-600: #4f46e5;
+  --color-geek-violet-700: #4338ca;
+
+  /* --- Component-token primitives for the GeekNode primary button.
+   *     Lives here (not in a component file) so the radius is referenced
+   *     via a named token rather than a magic number. */
+  --gn-btn-radius: 14px;
+
   /* --- Font families --- */
   --font-family-display: "Bodoni Moda", "Bodoni Moda SC", ui-serif, Georgia, serif;
   --font-family-sans: "General Sans", Inter, ui-sans-serif, system-ui, sans-serif;
@@ -84,4 +97,109 @@
   background-image: radial-gradient(circle, var(--dot-color) 1px, transparent 1px);
   background-size: 24px 24px;
   background-position: 0 0;
+}
+
+/* ─── Vendor compatibility patches ───────────────────────────────────────────
+ * CSS fixes for vendored @geeklego/ui components that can't be edited directly.
+ */
+
+/* Accordion grid-collapse patch.
+ *
+ * The vendored Accordion collapses panels via `grid-template-rows: 0fr → 1fr`.
+ * For the track to reach 0px the grid child needs both:
+ *   1. `min-block-size: 0` — removes the auto-content minimum
+ *   2. `padding-block-end: 0` when closed — padding is included in the track
+ *      minimum and creates a 12px floor even after (1).
+ *
+ * Both values are transitioned with the same duration/easing as the parent
+ * grid-template-rows so the expand/collapse animation stays in sync.
+ * The `padding-block-end` rule is conditional on `.grid-rows-[0fr]` on the
+ * parent so it only cancels padding during the collapsed → open journey. */
+.grid > [role="region"] {
+  min-block-size: 0;
+  transition:
+    padding-block-end var(--duration-transition) var(--ease-default);
+}
+.grid-rows-\[0fr\] > [role="region"] {
+  padding-block-end: 0;
+}
+
+/* ─── GeekNode primary-button gradient ───────────────────────────────────────
+ * Framer-style pill button. Bright vertical violet gradient (geek-violet ramp),
+ * inset top highlight, soft brand glow that intensifies on hover. Applied only
+ * to the GeekNode Button wrapper when variant="primary". Same treatment in
+ * light + dark — the saturated violet reads on both site backgrounds.
+ *
+ * All color values flow through color-mix() over GeekNode palette primitives.
+ */
+.gn-btn-gradient {
+  /* Body sits on geek-violet-600 (darker than -500) so the cloud-dancer label
+   * has solid contrast; only the bottom 30% drops further toward -700. The
+   * outer glow still uses -500 so the surrounding halo stays luminous. */
+  background-image: linear-gradient(
+    180deg,
+    var(--color-geek-violet-600) 0%,
+    var(--color-geek-violet-600) 65%,
+    var(--color-geek-violet-700) 100%
+  );
+  background-color: var(--color-geek-violet-600);
+  color: var(--color-cloud-dancer);
+  border-radius: var(--gn-btn-radius);
+  box-shadow:
+    /* Thin top highlight — keeps the glassy feel without washing out the label */
+    inset 0 1px 0 0 color-mix(in srgb, var(--color-cloud-dancer) 18%, transparent),
+    /* Subtle bottom inset to anchor the body */
+    inset 0 -1px 1px 0 color-mix(in srgb, var(--color-tetsu-kon-blue) 30%, transparent),
+    /* Resting drop + soft brand glow (uses brighter -500 for the halo) */
+    0 1px 2px color-mix(in srgb, var(--color-tetsu-kon-blue) 25%, transparent),
+    0 4px 14px color-mix(in srgb, var(--color-geek-violet-500) 25%, transparent);
+  transition: box-shadow 200ms ease, transform 150ms ease, background-image 200ms ease;
+}
+.gn-btn-gradient:hover {
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-geek-violet-600) 88%, var(--color-geek-violet-500) 12%) 0%,
+    var(--color-geek-violet-600) 65%,
+    var(--color-geek-violet-700) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 0 color-mix(in srgb, var(--color-cloud-dancer) 22%, transparent),
+    inset 0 -1px 1px 0 color-mix(in srgb, var(--color-tetsu-kon-blue) 30%, transparent),
+    0 2px 4px color-mix(in srgb, var(--color-tetsu-kon-blue) 30%, transparent),
+    0 10px 26px color-mix(in srgb, var(--color-geek-violet-500) 45%, transparent);
+  transform: translateY(-1px);
+}
+.gn-btn-gradient:active {
+  transform: translateY(0);
+  background-image: linear-gradient(
+    180deg,
+    var(--color-geek-violet-700) 0%,
+    var(--color-geek-violet-700) 100%
+  );
+  box-shadow:
+    inset 0 2px 4px color-mix(in srgb, var(--color-tetsu-kon-blue) 50%, transparent),
+    0 1px 2px color-mix(in srgb, var(--color-tetsu-kon-blue) 30%, transparent);
+}
+.gn-btn-gradient:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 1px 0 0 color-mix(in srgb, var(--color-cloud-dancer) 35%, transparent),
+    0 0 0 2px var(--site-bg),
+    0 0 0 4px var(--color-geek-violet-500),
+    0 4px 14px color-mix(in srgb, var(--color-geek-violet-500) 35%, transparent);
+}
+.gn-btn-gradient:disabled,
+.gn-btn-gradient[aria-disabled="true"] {
+  background-image: none;
+  background-color: color-mix(in srgb, var(--color-geek-violet-600) 30%, var(--color-cloud-dancer));
+  color: color-mix(in srgb, var(--color-cloud-dancer) 75%, transparent);
+  box-shadow: none;
+  transform: none;
+  cursor: not-allowed;
+}
+
+[data-theme="dark"] .gn-btn-gradient:disabled,
+[data-theme="dark"] .gn-btn-gradient[aria-disabled="true"] {
+  background-color: color-mix(in srgb, var(--color-geek-violet-600) 25%, var(--color-tetsu-kon-blue));
+  color: color-mix(in srgb, var(--color-cloud-dancer) 55%, transparent);
 }

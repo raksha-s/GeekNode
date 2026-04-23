@@ -1,0 +1,6 @@
+{
+  "new": { "variant": "solid", "color": "default", "size": "md", "children": "New" },
+  "success": { "variant": "soft", "color": "success", "children": "Ready" },
+  "error": { "variant": "outline", "color": "error", "children": "Blocked" },
+  "dot": { "variant": "dot", "color": "info", "children": "Live" }
+}

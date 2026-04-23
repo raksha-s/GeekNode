@@ -1,0 +1,6 @@
+{
+  "basic": { "title": "Node details", "placement": "bottom-start" },
+  "tips": { "title": "Quick tips", "placement": "top-start" },
+  "noTitle": { "placement": "bottom-end" },
+  "withFooter": { "title": "Confirm", "placement": "bottom-start", "showCloseButton": true }
+}

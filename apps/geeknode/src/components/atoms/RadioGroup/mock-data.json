@@ -1,0 +1,23 @@
+{
+  "priority": {
+    "name": "priority",
+    "legend": "Priority",
+    "options": [
+      { "value": "low", "label": "Low" },
+      { "value": "medium", "label": "Medium" },
+      { "value": "high", "label": "High" }
+    ],
+    "defaultValue": "medium"
+  },
+  "boxedHorizontal": {
+    "name": "size",
+    "legend": "Size",
+    "variant": "boxed",
+    "orientation": "horizontal",
+    "options": [
+      { "value": "sm", "label": "Small" },
+      { "value": "md", "label": "Medium" },
+      { "value": "lg", "label": "Large" }
+    ]
+  }
+}

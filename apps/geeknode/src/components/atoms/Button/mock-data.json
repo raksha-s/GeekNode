@@ -1,0 +1,7 @@
+{
+  "primary": { "variant": "primary", "size": "md", "label": "Run simulation" },
+  "secondary": { "variant": "secondary", "size": "md", "label": "Save draft" },
+  "ghost": { "variant": "ghost", "size": "sm", "label": "Cancel" },
+  "destructive": { "variant": "destructive", "size": "md", "label": "Delete flow" },
+  "iconOnly": { "variant": "primary", "size": "md", "label": "Add node", "iconOnly": true }
+}

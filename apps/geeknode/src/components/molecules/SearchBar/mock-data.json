@@ -1,0 +1,6 @@
+{
+  "default": { "variant": "default", "size": "md", "placeholder": "Search nodes…" },
+  "filled": { "variant": "filled", "size": "md", "placeholder": "Search flows…" },
+  "small": { "variant": "default", "size": "sm", "placeholder": "Quick search" },
+  "large": { "variant": "default", "size": "lg", "placeholder": "Find anything" }
+}

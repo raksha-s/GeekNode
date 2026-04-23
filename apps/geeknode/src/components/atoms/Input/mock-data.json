@@ -1,0 +1,6 @@
+{
+  "default": { "variant": "default", "size": "md", "placeholder": "Enter a value" },
+  "filled": { "variant": "filled", "size": "md", "placeholder": "Search nodes" },
+  "small": { "variant": "default", "size": "sm", "placeholder": "Compact input" },
+  "disabled": { "variant": "default", "size": "md", "placeholder": "Disabled", "disabled": true }
+}

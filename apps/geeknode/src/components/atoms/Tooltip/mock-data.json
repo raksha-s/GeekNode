@@ -1,0 +1,6 @@
+{
+  "top": { "content": "Runs the simulation", "placement": "top" },
+  "right": { "content": "More info", "placement": "right" },
+  "bottom": { "content": "Save the flow", "placement": "bottom" },
+  "left": { "content": "Undo", "placement": "left" }
+}

@@ -1,0 +1,6 @@
+{
+  "brand": { "variant": "soft", "color": "brand", "size": "md", "children": "user-flow" },
+  "solidSuccess": { "variant": "solid", "color": "success", "children": "verified" },
+  "outline": { "variant": "outline", "color": "default", "children": "draft" },
+  "smallInfo": { "variant": "soft", "color": "info", "size": "sm", "children": "beta" }
+}

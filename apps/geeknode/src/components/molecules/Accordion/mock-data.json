@@ -1,0 +1,18 @@
+{
+  "faq": {
+    "variant": "default",
+    "mode": "single",
+    "items": [
+      { "id": "intro", "title": "What is GeekNode?", "content": "A design-time user behavior simulator." },
+      { "id": "nodes", "title": "What are nodes?", "content": "Steps in a simulated flow." }
+    ]
+  },
+  "bordered": {
+    "variant": "bordered",
+    "mode": "multiple",
+    "items": [
+      { "id": "a", "title": "Section A", "content": "Body A" },
+      { "id": "b", "title": "Section B", "content": "Body B" }
+    ]
+  }
+}

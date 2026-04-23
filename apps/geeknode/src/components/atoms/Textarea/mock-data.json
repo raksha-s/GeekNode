@@ -1,0 +1,6 @@
+{
+  "default": { "variant": "default", "size": "md", "placeholder": "Describe the behavior", "rows": 4 },
+  "filled": { "variant": "filled", "size": "md", "placeholder": "Notes", "rows": 3 },
+  "small": { "variant": "default", "size": "sm", "placeholder": "Compact", "rows": 2 },
+  "disabled": { "variant": "default", "size": "md", "placeholder": "Disabled", "disabled": true }
+}

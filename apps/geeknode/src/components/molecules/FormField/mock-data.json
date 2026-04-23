@@ -1,0 +1,6 @@
+{
+  "basic": { "label": "Node name", "htmlFor": "node-name", "hint": "Appears in the canvas header." },
+  "required": { "label": "Email", "htmlFor": "email", "required": true },
+  "error": { "label": "Slug", "htmlFor": "slug", "error": "Slug is required" },
+  "left": { "label": "Visibility", "htmlFor": "vis", "labelPosition": "left" }
+}

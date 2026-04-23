@@ -1,0 +1,5 @@
+{
+  "sm": { "size": "sm", "children": "Small label" },
+  "md": { "size": "md", "children": "Medium label" },
+  "withFor": { "size": "md", "htmlFor": "node-name", "children": "Node name" }
+}

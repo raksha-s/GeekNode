@@ -1,0 +1,6 @@
+{
+  "elevated": { "variant": "elevated", "title": "Flow summary", "body": "A short description." },
+  "outlined": { "variant": "outlined", "title": "Draft", "body": "Not yet saved." },
+  "filled": { "variant": "filled", "title": "Info", "body": "Filled background." },
+  "ghost": { "variant": "ghost", "title": "Ghost", "body": "Minimal chrome." }
+}

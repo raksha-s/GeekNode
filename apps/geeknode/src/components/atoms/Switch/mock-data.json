@@ -1,0 +1,6 @@
+{
+  "on": { "variant": "default", "size": "md", "label": "Enable notifications", "defaultChecked": true },
+  "off": { "variant": "default", "size": "md", "label": "Enable notifications" },
+  "success": { "variant": "success", "size": "md", "label": "All checks passed", "defaultChecked": true },
+  "disabled": { "variant": "default", "size": "md", "label": "Disabled", "disabled": true }
+}

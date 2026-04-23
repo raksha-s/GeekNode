@@ -1,0 +1,6 @@
+{
+  "checked": { "size": "md", "label": "Include hidden nodes", "defaultChecked": true },
+  "unchecked": { "size": "md", "label": "Include hidden nodes" },
+  "indeterminate": { "size": "md", "label": "Partial selection", "indeterminate": true },
+  "disabled": { "size": "md", "label": "Disabled", "disabled": true }
+}

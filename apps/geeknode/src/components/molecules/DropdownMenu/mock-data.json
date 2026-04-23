@@ -1,0 +1,25 @@
+{
+  "actions": {
+    "placement": "bottom-start",
+    "items": [
+      { "id": "edit", "label": "Edit" },
+      { "id": "duplicate", "label": "Duplicate", "shortcut": "⌘D" },
+      { "id": "sep-1", "type": "separator" },
+      { "id": "delete", "label": "Delete", "destructive": true }
+    ]
+  },
+  "grouped": {
+    "placement": "bottom-end",
+    "items": [
+      {
+        "id": "grp-actions",
+        "type": "group",
+        "label": "Actions",
+        "items": [
+          { "id": "run", "label": "Run" },
+          { "id": "save", "label": "Save" }
+        ]
+      }
+    ]
+  }
+}

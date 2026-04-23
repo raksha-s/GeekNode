@@ -8,7 +8,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.68.0",
@@ -30,6 +32,9 @@
     "zustand": "^5.0.2"
   },
   "devDependencies": {
+    "@storybook/addon-a11y": "^10.2.19",
+    "@storybook/addon-docs": "^10.2.19",
+    "@storybook/react-vite": "^10.2.19",
     "@tailwindcss/vite": "^4.2.1",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
@@ -40,6 +45,7 @@
     "eslint-plugin-react-hooks": "^5.1.0",
     "eslint-plugin-react-refresh": "^0.4.16",
     "globals": "^17.5.0",
+    "storybook": "^10.2.19",
     "tailwindcss": "^4.2.1",
     "typescript": "^5.7.0",
     "typescript-eslint": "^8.19.0",

@@ -1,0 +1,6 @@
+{
+  "default": { "size": "md", "defaultValue": 40, "min": 0, "max": 100 },
+  "small": { "size": "sm", "defaultValue": 25 },
+  "large": { "size": "lg", "defaultValue": 75 },
+  "disabled": { "size": "md", "defaultValue": 30, "disabled": true }
+}
