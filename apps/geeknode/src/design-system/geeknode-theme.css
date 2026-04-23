@@ -203,3 +203,39 @@
   background-color: color-mix(in srgb, var(--color-geek-violet-600) 25%, var(--color-tetsu-kon-blue));
   color: color-mix(in srgb, var(--color-cloud-dancer) 55%, transparent);
 }
+
+/* ─── StepperText component tokens ──────────────────────────────────────────
+ * Numbered step indicator used in onboarding and multi-step flows.
+ * All state variants (inactive / active / completed) flow through semantic
+ * tokens so they automatically flip with data-theme. */
+:root {
+  --gn-stepper-circle-size: 2rem;
+  --gn-stepper-circle-font-size: var(--text-sm);
+  --gn-stepper-circle-bg-inactive: var(--site-bg-muted);
+  --gn-stepper-circle-border-inactive: var(--site-border);
+  --gn-stepper-circle-fg-inactive: var(--site-fg-muted);
+  --gn-stepper-circle-bg-active: var(--site-brand);
+  --gn-stepper-circle-fg-active: var(--site-brand-contrast);
+  --gn-stepper-circle-bg-completed: color-mix(in srgb, var(--site-brand) 20%, transparent);
+  --gn-stepper-circle-fg-completed: var(--site-brand);
+  --gn-stepper-connector-color: var(--site-border);
+  --gn-stepper-connector-color-completed: var(--site-brand);
+  --gn-stepper-connector-thickness: 2px;
+  --gn-stepper-label-color-inactive: var(--site-fg-muted);
+  --gn-stepper-label-color-active: var(--site-fg);
+  --gn-stepper-label-color-completed: var(--site-fg-muted);
+  --gn-stepper-label-font-size: var(--text-xs);
+}
+
+/* ─── FileChip component tokens ──────────────────────────────────────────────
+ * Compact chip for displaying an attached/uploaded file with optional remove. */
+:root {
+  --gn-chip-bg: var(--site-bg-muted);
+  --gn-chip-border: var(--site-border);
+  --gn-chip-fg: var(--site-fg);
+  --gn-chip-fg-muted: var(--site-fg-muted);
+  --gn-chip-icon-color: var(--site-brand);
+  --gn-chip-remove-color: var(--site-fg-muted);
+  --gn-chip-remove-hover-color: var(--node-dropoff);
+  --gn-chip-radius: var(--radius-md, 8px);
+}

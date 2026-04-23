@@ -1,0 +1,12 @@
+{
+  "examples": [
+    { "filename": "design-brief.pdf", "size": 84000, "type": "application/pdf" },
+    { "filename": "hero-banner.png", "size": 1200000, "type": "image/png" },
+    { "filename": "user-flow-recording.mp4", "size": 47000000, "type": "video/mp4" },
+    { "filename": "voiceover-notes.mp3", "size": 3100000, "type": "audio/mpeg" },
+    { "filename": "components-spec.tsx", "size": 24000, "type": "text/typescript" },
+    { "filename": "data-export.csv", "size": 128000, "type": "text/csv" },
+    { "filename": "assets.zip", "size": 9800000, "type": "application/zip" },
+    { "filename": "unknown-format.xyz", "size": 1500 }
+  ]
+}

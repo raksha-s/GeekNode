@@ -1,0 +1,19 @@
+{
+  "examples": [
+    { "name": "Search", "size": "md", "aria-label": "Search" },
+    { "name": "Settings", "size": "lg", "aria-label": "Settings" },
+    { "name": "User", "size": "sm", "aria-hidden": true },
+    { "name": "AlertCircle", "size": "xl", "aria-label": "Error" }
+  ],
+  "sizes": ["xs", "sm", "md", "lg", "xl"],
+  "samplerNames": [
+    "Activity", "AlertCircle", "ArrowRight", "Check", "ChevronDown",
+    "CircleUser", "Clock", "Code", "Copy", "Download",
+    "Edit", "Eye", "File", "FilePlus", "FileText",
+    "Filter", "Folder", "Globe", "Heart", "Home",
+    "Info", "Layers", "Link", "Loader2", "Lock",
+    "Mail", "Menu", "Moon", "Plus", "RefreshCw",
+    "Search", "Settings", "Share", "Star", "Sun",
+    "Tag", "Trash2", "Upload", "User", "X"
+  ]
+}

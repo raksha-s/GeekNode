@@ -1,0 +1,13 @@
+{
+  "steps": {
+    "simulation": ["Import design", "Map flows", "Run simulation", "Review results"],
+    "onboarding": ["Create account", "Set up workspace", "Invite team", "Done"],
+    "short": ["Setup", "Configure", "Launch"]
+  },
+  "examples": [
+    { "steps": "simulation", "currentStep": 0 },
+    { "steps": "simulation", "currentStep": 1 },
+    { "steps": "simulation", "currentStep": 2 },
+    { "steps": "simulation", "currentStep": 3 }
+  ]
+}

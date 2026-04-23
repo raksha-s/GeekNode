@@ -1,0 +1,8 @@
+{
+  "examples": [
+    { "icon": "Search", "label": "Search", "variant": "primary", "size": "md" },
+    { "icon": "Copy", "label": "Copy", "variant": "secondary", "size": "md" },
+    { "icon": "Trash2", "label": "Delete", "variant": "destructive", "size": "sm" },
+    { "icon": "Settings", "label": "Settings", "variant": "ghost", "size": "lg" }
+  ]
+}
