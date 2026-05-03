@@ -68,7 +68,7 @@ function StatusBadge({ status }: { status: "completed" | "error" }) {
           gap: 4,
           fontSize: "var(--text-xs)",
           fontWeight: 600,
-          color: "#16a34a",
+          color: "var(--color-status-success)",
         }}
       >
         <CheckCircle aria-hidden="true" style={{ width: 13, height: 13 }} />
@@ -128,8 +128,13 @@ export const FileChip = memo(
         style={{
           display: "flex",
           alignItems: "center",
-          gap: "var(--space-4)",
-          padding: "var(--space-4)",
+          /* Raksha spec: 12px gap between icon badge and text content so the
+           * filename doesn't crowd the MIME glyph when sizes are long. */
+          gap: "var(--space-3)",
+          /* Raksha spec: 12px min edge padding on the entire chip. Uses
+           * --space-3 (12px) rather than --space-4 (16px) to keep the chip
+           * compact when stacked vertically in lists. */
+          padding: "var(--space-3)",
           background: "var(--site-surface)",
           border: "1px solid var(--site-border)",
           borderRadius: "var(--radius-lg, 16px)",

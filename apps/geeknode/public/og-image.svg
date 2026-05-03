@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" fill="none">
+  <rect width="1200" height="630" fill="#17184b"/>
+  <!-- subtle dot grid -->
+  <defs>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#ffffff" fill-opacity="0.06"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="630" fill="url(#dots)"/>
+
+  <!-- glyph: 4 nodes connected -->
+  <g transform="translate(80, 195)">
+    <line x1="40" y1="40" x2="200" y2="40" stroke="#4f46e5" stroke-width="4" stroke-linecap="round"/>
+    <line x1="40" y1="200" x2="200" y2="200" stroke="#4f46e5" stroke-width="4" stroke-linecap="round"/>
+    <line x1="40" y1="40" x2="40" y2="200" stroke="#4f46e5" stroke-width="4" stroke-linecap="round" opacity="0.5"/>
+    <line x1="200" y1="40" x2="200" y2="200" stroke="#4f46e5" stroke-width="4" stroke-linecap="round" opacity="0.5"/>
+    <circle cx="40" cy="40" r="20" fill="#4ade80"/>
+    <circle cx="200" cy="40" r="20" fill="#fbbf24"/>
+    <circle cx="40" cy="200" r="20" fill="#a78bfa"/>
+    <circle cx="200" cy="200" r="20" fill="#f472b6"/>
+  </g>
+
+  <!-- wordmark + tagline -->
+  <text x="380" y="290" font-family="'Playfair Display', 'Bodoni Moda', Georgia, serif" font-style="italic" font-size="120" font-weight="500" fill="#fafaf2">GeekNode</text>
+  <text x="384" y="370" font-family="'Clash Grotesk', system-ui, sans-serif" font-size="34" font-weight="500" fill="#9596ad">Design-time user behavior simulator</text>
+  <text x="384" y="420" font-family="'Clash Grotesk', system-ui, sans-serif" font-size="24" font-weight="400" fill="#7a7c97">Run scenarios on flows. See where users drop off — before you ship.</text>
+</svg>

@@ -4,12 +4,13 @@
     "noEmit": true,
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@api/*": ["../../api/*"]
     },
     "types": ["vite/client", "node"],
     "noUnusedLocals": false,
     "noUnusedParameters": false
   },
-  "include": ["src", "vite.config.ts", "eslint.config.js"],
+  "include": ["src", "vite.config.ts", "eslint.config.js", "../../api/_shared/types.ts"],
   "exclude": ["**/*.stories.tsx"]
 }

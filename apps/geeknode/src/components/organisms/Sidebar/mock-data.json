@@ -1,0 +1,8 @@
+{
+  "default": [
+    { "id": "projects", "label": "Projects", "to": "/" },
+    { "id": "bookmarked", "label": "Bookmarked", "to": "/bookmarked" },
+    { "id": "recent", "label": "Recent Activity", "to": "/recent" },
+    { "id": "trash", "label": "Trash", "to": "/trash" }
+  ]
+}

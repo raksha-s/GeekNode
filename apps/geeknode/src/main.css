@@ -4,6 +4,7 @@
 @import "@geeklego/ui/styles";
 @import "./design-system/geeknode-theme.css";
 @import "./design-system/fonts.css";
+@import "@xyflow/react/dist/style.css";
 
 /* Tell Tailwind v4 where to find class usages in the vendored package. */
 @source "../../../packages/geeklego-ui/components";

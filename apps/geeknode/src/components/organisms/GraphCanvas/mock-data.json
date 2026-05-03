@@ -1,0 +1,30 @@
+{
+  "title": "Fintech onboarding — Expected scenario",
+  "nodes": [
+    { "id": "n1",  "type": "flow", "position": { "x":   0, "y":   0 }, "data": { "kind": "step",        "label": "Splash",            "sublabel": "Cold start"           } },
+    { "id": "n2",  "type": "flow", "position": { "x": 240, "y":   0 }, "data": { "kind": "step",        "label": "Sign up CTA",       "sublabel": "Tap rate 78%"         } },
+    { "id": "n3",  "type": "flow", "position": { "x": 480, "y":   0 }, "data": { "kind": "step",        "label": "Email entry",       "sublabel": "Avg 6s"               } },
+    { "id": "n4",  "type": "flow", "position": { "x": 720, "y":   0 }, "data": { "kind": "friction",    "label": "OTP entry",         "sublabel": "Avg 22s · paste fail" } },
+    { "id": "n5",  "type": "flow", "position": { "x": 960, "y":   0 }, "data": { "kind": "step",        "label": "Personal info",     "sublabel": "DOB · address"        } },
+    { "id": "n6",  "type": "flow", "position": { "x":1200, "y": -90 }, "data": { "kind": "hesitation",  "label": "ID upload",         "sublabel": "Pause 8s"             } },
+    { "id": "n7",  "type": "flow", "position": { "x":1200, "y": 110 }, "data": { "kind": "dropoff",     "label": "Skipped ID",        "sublabel": "12% abandon"          } },
+    { "id": "n8",  "type": "flow", "position": { "x":1440, "y": -90 }, "data": { "kind": "step",        "label": "Bank connect",      "sublabel": "Plaid handoff"        } },
+    { "id": "n9",  "type": "flow", "position": { "x":1440, "y": 110 }, "data": { "kind": "dropoff",     "label": "Bank decline",      "sublabel": "8% drop"              } },
+    { "id": "n10", "type": "flow", "position": { "x":1680, "y": -90 }, "data": { "kind": "step",        "label": "First deposit",     "sublabel": "Min $10"              } },
+    { "id": "n11", "type": "flow", "position": { "x":1920, "y":-180 }, "data": { "kind": "success",     "label": "Wallet funded",     "sublabel": "Goal complete"        } },
+    { "id": "n12", "type": "flow", "position": { "x":1920, "y":   0 }, "data": { "kind": "success",     "label": "Browse markets",    "sublabel": "Activated"            } }
+  ],
+  "edges": [
+    { "id": "e1-2",   "source": "n1",  "target": "n2",  "label": "100%", "data": { "weight": 4, "variant": "solid"  } },
+    { "id": "e2-3",   "source": "n2",  "target": "n3",  "label": "78%",  "data": { "weight": 3, "variant": "solid"  } },
+    { "id": "e3-4",   "source": "n3",  "target": "n4",  "label": "97%",  "data": { "weight": 3, "variant": "solid"  } },
+    { "id": "e4-5",   "source": "n4",  "target": "n5",  "label": "84%",  "data": { "weight": 3, "variant": "solid"  } },
+    { "id": "e5-6",   "source": "n5",  "target": "n6",  "label": "88%",  "data": { "weight": 3, "variant": "solid"  } },
+    { "id": "e5-7",   "source": "n5",  "target": "n7",  "label": "12%",  "data": { "weight": 1, "variant": "dashed" } },
+    { "id": "e6-8",   "source": "n6",  "target": "n8",  "label": "92%",  "data": { "weight": 3, "variant": "solid"  } },
+    { "id": "e6-9",   "source": "n6",  "target": "n9",  "label": "8%",   "data": { "weight": 1, "variant": "dashed" } },
+    { "id": "e8-10",  "source": "n8",  "target": "n10", "label": "100%", "data": { "weight": 3, "variant": "solid"  } },
+    { "id": "e10-11", "source": "n10", "target": "n11", "label": "65%",  "data": { "weight": 3, "variant": "solid"  } },
+    { "id": "e10-12", "source": "n10", "target": "n12", "label": "35%",  "data": { "weight": 2, "variant": "solid"  } }
+  ]
+}

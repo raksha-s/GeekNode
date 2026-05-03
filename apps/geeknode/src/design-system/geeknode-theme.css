@@ -15,7 +15,8 @@
 
 @theme {
   /* --- GeekNode palette primitives (brief §design-tokens) --- */
-  --color-cloud-dancer: #f0eee9;       /* near-white canvas */
+  --color-cloud-dancer: #f0eee9;       /* near-white canvas (warm) */
+  --color-cool-mist: #eef1f5;          /* cool light grey canvas */
   --color-nordic-breeze: #d3dde7;      /* cool neutral */
   --color-duranta-yellow: #d8e63c;     /* accent / highlight */
   --color-light-violet: #d6b4fc;       /* secondary accent */
@@ -41,34 +42,87 @@
    *     via a named token rather than a magic number. */
   --gn-btn-radius: 14px;
 
-  /* --- Font families --- */
-  --font-family-display: "Bodoni Moda", "Bodoni Moda SC", ui-serif, Georgia, serif;
-  --font-family-sans: "General Sans", Inter, ui-sans-serif, system-ui, sans-serif;
-  --font-family-body: Inter, ui-sans-serif, system-ui, sans-serif;
+  /* --- Extended radii for marketing-style rounded surfaces (cards, search) --- */
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
+  --radius-pill: 9999px;
+
+  /* --- Floating-panel shadows (workspace) --- */
+  --gn-shadow-floating:
+    0 1px 2px color-mix(in srgb, var(--color-tetsu-kon-blue) 8%, transparent),
+    0 8px 24px color-mix(in srgb, var(--color-tetsu-kon-blue) 10%, transparent);
+  --gn-shadow-topbar:
+    0 1px 2px color-mix(in srgb, var(--color-tetsu-kon-blue) 6%, transparent),
+    0 4px 12px color-mix(in srgb, var(--color-tetsu-kon-blue) 6%, transparent);
+
+  /* --- Font families.
+   *     Raksha-direction: Replace all Playfair Display with Clash Grotesk.
+   *     The `--font-family-display` token is preserved (kept for any code that
+   *     references font-display utility) but now points at Clash Grotesk. */
+  --font-family-display: "Clash Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-family-sans: "Clash Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-family-body: "Clash Grotesk", ui-sans-serif, system-ui, sans-serif;
   --font-family-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* --- Spacing aliases (workspace-CLAUDE-md naming → vendored --spacing-* ramp)
+ * Raksha's design brief documents spacing tokens as `--space-1`…`--space-16`
+ * while the vendored @geeklego/ui ramp is `--spacing-1`…`--spacing-16`. Stories
+ * and components across the app were written against the documented names and
+ * silently fell back to 0 because `--space-*` was never declared. Aliasing here
+ * (overlay loads AFTER @geeklego/ui) unblocks every reference without touching
+ * individual files. Values match the brief's 8-pt scale. */
+:root {
+  --space-1:  var(--spacing-1);   /*  4px */
+  --space-2:  var(--spacing-2);   /*  8px */
+  --space-3:  var(--spacing-3);   /* 12px */
+  --space-4:  var(--spacing-4);   /* 16px */
+  --space-6:  var(--spacing-6);   /* 24px */
+  --space-8:  var(--spacing-8);   /* 32px */
+  --space-10: var(--spacing-10);  /* 40px */
+  --space-12: var(--spacing-12);  /* 48px */
+  --space-16: var(--spacing-16);  /* 64px */
 }
 
 /* --- Semantic tokens — overrides @geeklego/ui defaults for the GeekNode look --- */
 :root {
   /* Site surfaces */
-  --site-bg: var(--color-cloud-dancer);
+  --site-bg: var(--color-cool-mist);
   --site-bg-muted: var(--color-nordic-breeze);
   --site-surface: #ffffff;
   --site-fg: var(--color-tetsu-kon-blue);
   --site-fg-muted: color-mix(in srgb, var(--color-tetsu-kon-blue) 65%, transparent);
   --site-border: color-mix(in srgb, var(--color-tetsu-kon-blue) 12%, transparent);
 
-  /* Brand / action */
-  --site-brand: var(--color-intergalactic);
+  /* Brand / action — unified on the geek-violet ramp so every selected/active
+   * state across the DS (primary Button, Checkbox, Radio, Slider, Switch,
+   * NavItem active, Stepper active dot, etc.) matches the primary CTA. */
+  --site-brand: var(--color-geek-violet-600);
   --site-brand-contrast: var(--color-cloud-dancer);
   --site-accent: var(--color-duranta-yellow);
   --site-accent-secondary: var(--color-light-violet);
+
+  /* Override the vendored action-primary ramp. This single override cascades to
+   * every @geeklego/ui component token that aliases --color-action-primary:
+   *   Checkbox (--checkbox-bg-checked), Radio (--radio-bg-checked),
+   *   Switch   (--switch-track-bg-checked), Slider (--slider-fill-color,
+   *   --slider-thumb-border), NavItem active, Breadcrumb, Spinner, Progress,
+   *   Toggle pressed, TreeItem selected.
+   * Keeps all "selected/active" states aligned to the primary button gradient. */
+  --color-action-primary:        var(--color-geek-violet-600);
+  --color-action-primary-hover:  var(--color-geek-violet-700);
+  --color-action-primary-active: var(--color-geek-violet-700);
 
   /* Graph node colors (semantic aliases used by GraphCanvas + legend) */
   --node-color-success: var(--node-success);
   --node-color-friction: var(--node-friction);
   --node-color-dropoff: var(--node-dropoff);
   --node-color-hesitation: var(--node-hesitation);
+
+  /* Graph node card geometry (kept in lockstep with Dagre NODE_WIDTH/HEIGHT
+     in layoutGraph.ts so cards never exceed their reserved lane). */
+  --node-card-min-w: 180px;
+  --node-card-max-w: 320px;
 }
 
 [data-theme="dark"] {
@@ -79,8 +133,16 @@
   --site-fg-muted: color-mix(in srgb, var(--color-cloud-dancer) 65%, transparent);
   --site-border: color-mix(in srgb, var(--color-cloud-dancer) 14%, transparent);
 
-  --site-brand: var(--color-light-violet);
-  --site-brand-contrast: var(--color-tetsu-kon-blue);
+  /* Primary CTA uses the same geek-violet in both modes (the violet reads on
+   * both cloud-dancer and tetsu-kon-blue). Keeps parity with .gn-btn-gradient. */
+  --site-brand: var(--color-geek-violet-500);
+  --site-brand-contrast: var(--color-cloud-dancer);
+
+  /* Dark-mode action-primary: shift one step lighter on the ramp so it stays
+   * readable on the deep navy site background. */
+  --color-action-primary:        var(--color-geek-violet-500);
+  --color-action-primary-hover:  var(--color-geek-violet-400);
+  --color-action-primary-active: var(--color-geek-violet-600);
 }
 
 /* Dot-grid canvas (brief §2.4) — paired background-color + radial-gradient dots.
@@ -238,4 +300,92 @@
   --gn-chip-remove-color: var(--site-fg-muted);
   --gn-chip-remove-hover-color: var(--node-dropoff);
   --gn-chip-radius: var(--radius-md, 8px);
+}
+
+/* ─── SearchBar pill radius ──────────────────────────────────────────────────
+ * Raksha-direction: rounder corners across the app's search inputs. The
+ * vendored SearchBar exposes `--search-bar-border-radius` per size; pinning
+ * all three to the new pill radius keeps the dashboard search and any
+ * future inline searches consistent. */
+:root {
+  --search-bar-border-radius-sm: var(--radius-pill);
+  --search-bar-border-radius-md: var(--radius-pill);
+  --search-bar-border-radius-lg: var(--radius-pill);
+}
+
+/* ─── Floating-panel utility ────────────────────────────────────────────────
+ * Used by the workspace left/right panels to read as floating cards on the
+ * canvas. Keeps padding/inset out of the component file. */
+.gn-floating-panel {
+  border-radius: var(--radius-xl);
+  background-color: var(--site-surface);
+  border: 1px solid var(--site-border);
+  box-shadow: var(--gn-shadow-floating);
+  overflow: hidden;
+}
+.gn-shadow-topbar {
+  box-shadow: var(--gn-shadow-topbar);
+}
+
+/* ─── DropdownMenu item typography (workspace + dashboard menus) ────────────
+ * Raksha-direction: card menu options should read as medium weight, not
+ * regular. Targets every menu item inside vendored DropdownMenu; safe because
+ * we already locked left-alignment via the rule below. */
+[role="menu"] [role="menuitem"] {
+  font-weight: 500;
+}
+
+/* ─── SearchBar icon-to-text offset ──────────────────────────────────────────
+ * Raksha feedback (Phase-3 polish): hint/search text was crowding the leading
+ * search icon. The vendored default sets --search-bar-icon-offset-md to
+ * --spacing-component-xl (24px) while the icon itself sits at 12px from the
+ * start and is ~16px wide — so the text starts under the icon's right edge.
+ *
+ * Overriding the icon-offset tokens to --spacing-10 (40px) / --spacing-9
+ * (36px) creates a comfortable 8-12px breathing room between the Search glyph
+ * and the first character of the input value or placeholder. */
+:root {
+  --search-bar-icon-offset-sm: var(--spacing-9);
+  --search-bar-icon-offset-md: var(--spacing-10);
+  --search-bar-icon-offset-lg: var(--spacing-10);
+}
+
+/* ─── DropdownMenu left-alignment safeguards ─────────────────────────────────
+ * Raksha feedback: menu items read misaligned — the label drifted toward
+ * centre on items without a leading icon, and intrinsic <button> styling was
+ * overriding the expected start-aligned text. Matches shadcn's DropdownMenu
+ * behaviour: every item is flex-start, text is start-aligned, and the inline
+ * padding is consistent regardless of whether an icon slot is rendered.
+ *
+ * Targets the vendored [role="menuitem"] selector (both action + link variants)
+ * so we don't need to touch the vendored component source. */
+[role="menu"] [role="menuitem"],
+[role="menu"] a[role="menuitem"],
+[role="menu"] button[role="menuitem"] {
+  justify-content: flex-start;
+  text-align: start;
+}
+
+/* Icon slot: lock first-child icon span to a consistent leading position so
+ * items with + without icons line up on the same left edge. */
+[role="menu"] [role="menuitem"] > span[aria-hidden="true"]:first-child {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-shrink: 0;
+}
+
+/* ─── Export capture mode ──────────────────────────────────────────
+ * When ExportModal is capturing the graph for PDF, body gets the
+ * .geeknode-exporting class. In that mode:
+ *   • xyflow controls / minimap are hidden so they don't appear in the PDF
+ *   • the right panel scrollbar is hidden (insights panel uses its own
+ *     dedicated off-screen report layout, but this still keeps the
+ *     scrollbar from leaking into any incidental capture)
+ */
+.geeknode-exporting [data-export-hide],
+.geeknode-exporting .react-flow__controls,
+.geeknode-exporting .react-flow__minimap,
+.geeknode-exporting .react-flow__attribution {
+  display: none !important;
 }

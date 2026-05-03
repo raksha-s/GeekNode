@@ -2,7 +2,10 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
-    "types": []
+    "types": ["node"],
+    "typeRoots": ["../apps/geeknode/node_modules/@types"],
+    "baseUrl": "../apps/geeknode",
+    "paths": { "*": ["node_modules/*"] }
   },
   "include": ["./**/*.ts"]
 }

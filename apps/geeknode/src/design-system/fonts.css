@@ -5,13 +5,13 @@
  * CSS @import and avoids the "all @imports must precede other rules" warning.
  *
  * Families in use:
- *   --font-family-display  → Bodoni Moda   (hero / H1)
- *   --font-family-sans     → General Sans*, falls back to Inter
- *   --font-family-body     → Inter
- *   --font-family-mono     → JetBrains Mono
+ *   --font-family-display  → Playfair Display (hero / H1, italic accents)
+ *   --font-family-sans     → Clash Grotesk    (UI default)
+ *   --font-family-body     → Clash Grotesk    (body copy)
+ *   --font-family-mono     → JetBrains Mono   (code, tabular)
  *
- * *General Sans is not on Google Fonts. It falls back to Inter until we
- *  self-host it under apps/geeknode/public/fonts/ (follow-up task).
+ * Clash Grotesk is loaded from Fontshare
+ * (https://www.fontshare.com/fonts/clash-grotesk), weights 400/500/600/700.
  */
 
 .font-display {

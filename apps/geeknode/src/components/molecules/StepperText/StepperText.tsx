@@ -1,4 +1,5 @@
 import { forwardRef, memo } from "react";
+import { Check } from "lucide-react";
 import type { StepItem, StepperTextProps } from "./StepperText.types";
 
 type StepState = "inactive" | "active" | "completed";
@@ -14,11 +15,11 @@ function getState(index: number, current: number): StepState {
   return "inactive";
 }
 
-/* ─── Circle styles ───────────────────────────────────────────────────────── *
- * All circles share the same vertical centre (12px inside a 24px cell) so the
- * track line — positioned at top: 11px — threads cleanly through every dot.   */
-const CIRCLE_AREA = 24; // px — height of the circle cell
-const TRACK_TOP = 11;   // px — (CIRCLE_AREA / 2) - 1  so the 2px track is centred
+/* ─── Circle geometry ─────────────────────────────────────────────────────── *
+ * Cell is sized to the largest marker (active, with double-ring). Track is
+ * positioned at the vertical centre so dots of every state thread it cleanly. */
+const CIRCLE_AREA = 28;               // px — cell height (active = 14 + 4 ring ×2 + breathing room)
+const TRACK_TOP = CIRCLE_AREA / 2 - 1; // px — (half height) − half track-thickness
 
 function circleStyle(state: StepState): React.CSSProperties {
   const base: React.CSSProperties = {
@@ -27,33 +28,43 @@ function circleStyle(state: StepState): React.CSSProperties {
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
-    transition: "background-color 300ms ease, box-shadow 300ms ease, border-color 300ms ease",
+    transition:
+      "background-color 300ms ease, box-shadow 300ms ease, border-color 300ms ease, width 300ms ease, height 300ms ease",
   };
   switch (state) {
     case "inactive":
       return {
         ...base,
-        width: 14,
-        height: 14,
+        width: 12,
+        height: 12,
         background: "var(--site-surface)",
         border: "2px solid var(--site-border)",
       };
     case "completed":
       return {
         ...base,
-        width: 10,
-        height: 10,
+        width: 18,
+        height: 18,
         background: "var(--site-brand)",
+        /* hairline lift so completed dots read as filled pills, not flat circles */
+        boxShadow:
+          "0 1px 2px color-mix(in srgb, var(--site-brand) 40%, transparent)",
       };
     case "active":
       return {
         ...base,
-        width: 10,
-        height: 10,
+        width: 14,
+        height: 14,
         background: "var(--site-brand)",
-        /* double-ring: white gap → brand outer ring — matches reference */
-        boxShadow:
-          "0 0 0 3px var(--site-surface), 0 0 0 5px var(--site-brand)",
+        /* Modern double-ring: surface gap → translucent brand halo → soft glow.
+         * The outer translucent layer adds the "electric" quality the new brand
+         * primary expects, matching the .gn-btn-gradient resting glow. */
+        boxShadow: [
+          "0 0 0 4px var(--site-surface)",
+          "0 0 0 6px color-mix(in srgb, var(--site-brand) 90%, transparent)",
+          "0 0 0 10px color-mix(in srgb, var(--site-brand) 18%, transparent)",
+          "0 2px 8px color-mix(in srgb, var(--site-brand) 35%, transparent)",
+        ].join(", "),
       };
   }
 }
@@ -132,6 +143,7 @@ export const StepperText = memo(
                 left: `${edgePct}%`,
                 right: `${edgePct}%`,
                 height: 2,
+                borderRadius: 9999,
                 background: "var(--gn-stepper-connector-color)",
                 pointerEvents: "none",
               }}
@@ -146,8 +158,9 @@ export const StepperText = memo(
                 position: "absolute",
                 top: TRACK_TOP,
                 left: `${edgePct}%`,
-                width: `${fillPct - edgePct}%`,
+                width: `${fillPct}%`,
                 height: 2,
+                borderRadius: 9999,
                 background: "var(--gn-stepper-connector-color-completed)",
                 transition: "width 300ms ease",
                 pointerEvents: "none",
@@ -173,7 +186,21 @@ export const StepperText = memo(
                   zIndex: 1,
                 }}
               >
-                <div style={circleStyle(state)} />
+                <div style={circleStyle(state)}>
+                  {/* Completed dots carry an inner check — makes "done"
+                   * readable without relying on colour alone (WCAG 1.4.1). */}
+                  {isCompleted && (
+                    <Check
+                      aria-hidden="true"
+                      strokeWidth={3}
+                      style={{
+                        width: 11,
+                        height: 11,
+                        color: "var(--site-brand-contrast)",
+                      }}
+                    />
+                  )}
+                </div>
               </div>
             );
 
@@ -276,7 +303,7 @@ export const StepperText = memo(
       <div
         style={{
           background: "var(--site-surface)",
-          borderRadius: "var(--radius-lg, 16px)",
+          borderRadius: "var(--gn-btn-radius)",
           padding: "var(--space-8) var(--space-6)",
           boxShadow: "0 2px 12px color-mix(in srgb, var(--color-tetsu-kon-blue) 8%, transparent)",
           border: "1px solid var(--site-border)",

@@ -37,3 +37,5 @@ pnpm-debug.log*
 # misc
 coverage/
 .cache/
+.vercel
+.env*.local

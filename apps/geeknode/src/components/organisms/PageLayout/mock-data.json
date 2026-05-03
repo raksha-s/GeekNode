@@ -1,0 +1,8 @@
+{
+  "navItems": [
+    { "id": "projects", "to": "/", "label": "Projects" },
+    { "id": "bookmarked", "to": "/bookmarked", "label": "Bookmarked" },
+    { "id": "recent", "to": "/recent", "label": "Recent Activity" },
+    { "id": "trash", "to": "/trash", "label": "Trash" }
+  ]
+}
