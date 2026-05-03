@@ -8,6 +8,10 @@
     "node": ">=20.0.0",
     "pnpm": ">=9.0.0"
   },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.68.0",
+    "zod": "^3.24.1"
+  },
   "scripts": {
     "dev": "pnpm --filter @geeknode/app dev",
     "build": "pnpm --filter @geeklego/ui build && pnpm --filter @geeknode/app build",
