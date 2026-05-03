@@ -5,6 +5,7 @@ import type {
   SimulateRequest,
   SimulateResponse,
 } from "@api/_shared/types";
+import { authedFetch } from "./auth";
 
 /**
  * Thin client wrappers around the Vercel Edge Functions in /api.
@@ -25,7 +26,7 @@ class ApiError extends Error {
 }
 
 async function postJson<TReq, TRes>(path: string, body: TReq): Promise<TRes> {
-  const res = await fetch(path, {
+  const res = await authedFetch(path, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
@@ -73,7 +74,7 @@ export async function* streamChat(
   req: ChatRequest,
   signal?: AbortSignal
 ): AsyncGenerator<string, void, void> {
-  const res = await fetch("/api/chat", {
+  const res = await authedFetch("/api/chat", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(req),

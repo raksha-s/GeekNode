@@ -17,6 +17,7 @@ import {
   jsonResponse,
   readJson,
 } from "./_shared/anthropic";
+import { requireAuth } from "./_shared/auth";
 
 export const config = { runtime: "edge" };
 
@@ -168,6 +169,12 @@ const RESPONSE_TOOL: Anthropic.Messages.Tool = {
 
 export default async function handler(req: Request): Promise<Response> {
   if (req.method !== "POST") return errorResponse("Method not allowed", 405);
+
+  const denied = requireAuth(req);
+  if (denied) return denied;
+
+  const limited = checkRateLimit(req);
+  if (limited) return limited;
 
   let raw: unknown;
   try {
@@ -357,4 +364,35 @@ function writeLabels(edges: FlowEdgePayload[], pcts: number[]): void {
   for (let i = 0; i < edges.length; i += 1) {
     edges[i]!.label = `${pcts[i] ?? 0}%`;
   }
+}
+
+/**
+ * Per-IP rate limit: max 30 simulations / hour / IP.
+ *
+ * Module-scope Map — only blocks within a single edge instance, but that's
+ * still meaningful protection. The password gate is the real security; this
+ * is a hygiene backstop in case the password leaks. Anthropic spending caps
+ * are the absolute safety net.
+ */
+const RATE_LIMIT_MAX = 30;
+const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
+const rateLimitHits = new Map<string, number[]>();
+
+function checkRateLimit(req: Request): Response | null {
+  const ip =
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    req.headers.get("x-real-ip") ||
+    "unknown";
+  const now = Date.now();
+  const cutoff = now - RATE_LIMIT_WINDOW_MS;
+  const hits = (rateLimitHits.get(ip) ?? []).filter((t) => t > cutoff);
+  if (hits.length >= RATE_LIMIT_MAX) {
+    return errorResponse(
+      `Rate limit: max ${RATE_LIMIT_MAX} simulations per hour. Try again later.`,
+      429
+    );
+  }
+  hits.push(now);
+  rateLimitHits.set(ip, hits);
+  return null;
 }

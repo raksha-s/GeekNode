@@ -11,6 +11,7 @@ import {
   jsonResponse,
   readJson,
 } from "./_shared/anthropic";
+import { requireAuth } from "./_shared/auth";
 
 export const config = { runtime: "edge" };
 
@@ -65,6 +66,9 @@ const RESPONSE_TOOL: Anthropic.Messages.Tool = {
 
 export default async function handler(req: Request): Promise<Response> {
   if (req.method !== "POST") return errorResponse("Method not allowed", 405);
+
+  const denied = requireAuth(req);
+  if (denied) return denied;
 
   let raw: unknown;
   try {
