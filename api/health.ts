@@ -1,14 +1,11 @@
-// Stub Vercel Edge Function. Confirms the server runtime works end-to-end.
-// Real simulation endpoints land in Phase 6+ under /api/simulate/*.
-//
-// IMPORTANT: Never import @anthropic-ai/sdk or read ANTHROPIC_API_KEY outside
-// this /api directory. Any file inside apps/geeknode/src/ runs in the browser.
+import type { VercelRequest, VercelResponse } from "@vercel/node";
 
-export const config = { runtime: "edge" };
+// Liveness probe. Unauthed by design — used to verify the runtime is up.
+// Never imports @anthropic-ai/sdk or reads ANTHROPIC_API_KEY here.
 
-export default async function handler() {
-  return new Response(
-    JSON.stringify({ ok: true, service: "geeknode", phase: 1 }),
-    { status: 200, headers: { "content-type": "application/json" } }
-  );
+export default function handler(_req: VercelRequest, res: VercelResponse) {
+  res
+    .status(200)
+    .setHeader("content-type", "application/json")
+    .send({ ok: true, service: "geeknode", phase: 11 });
 }

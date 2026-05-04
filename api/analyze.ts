@@ -1,4 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
+import type { VercelRequest, VercelResponse } from "@vercel/node";
 import {
   AnalyzeRequestSchema,
   AnalyzeResponseSchema,
@@ -13,7 +14,7 @@ import {
 } from "./_shared/anthropic";
 import { requireAuth } from "./_shared/auth";
 
-export const config = { runtime: "edge" };
+export const config = { maxDuration: 30 };
 
 /**
  * POST /api/analyze
@@ -64,27 +65,29 @@ const RESPONSE_TOOL: Anthropic.Messages.Tool = {
   },
 };
 
-export default async function handler(req: Request): Promise<Response> {
-  if (req.method !== "POST") return errorResponse("Method not allowed", 405);
+export default async function handler(
+  req: VercelRequest,
+  res: VercelResponse
+): Promise<void> {
+  if (req.method !== "POST") return errorResponse(res, "Method not allowed", 405);
 
-  const denied = requireAuth(req);
-  if (denied) return denied;
+  if (!requireAuth(req, res)) return;
 
   let raw: unknown;
   try {
-    raw = await readJson(req);
+    raw = readJson(req);
   } catch (e) {
-    return errorResponse((e as Error).message, 400);
+    return errorResponse(res, (e as Error).message, 400);
   }
 
   const parsed = AnalyzeRequestSchema.safeParse(raw);
-  if (!parsed.success) return errorResponse(parsed.error.message, 400);
+  if (!parsed.success) return errorResponse(res, parsed.error.message, 400);
 
   let client;
   try {
     client = getAnthropic();
   } catch (e) {
-    return errorResponse((e as Error).message, 500);
+    return errorResponse(res, (e as Error).message, 500);
   }
 
   let toolInput: unknown;
@@ -101,20 +104,21 @@ export default async function handler(req: Request): Promise<Response> {
       (b: { type: string }) => b.type === "tool_use"
     );
     if (!toolUse || toolUse.type !== "tool_use") {
-      return errorResponse("Model did not return a tool_use block", 502);
+      return errorResponse(res, "Model did not return a tool_use block", 502);
     }
     toolInput = toolUse.input;
   } catch (e) {
-    return errorResponse(`Anthropic call failed: ${(e as Error).message}`, 502);
+    return errorResponse(res, `Anthropic call failed: ${(e as Error).message}`, 502);
   }
 
   const validated = AnalyzeResponseSchema.safeParse(toolInput);
   if (!validated.success) {
     return errorResponse(
+      res,
       `Model output failed schema validation: ${validated.error.message}`,
       502
     );
   }
   const response: AnalyzeResponse = validated.data;
-  return jsonResponse(response);
+  jsonResponse(res, response);
 }

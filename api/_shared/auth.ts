@@ -1,5 +1,8 @@
+import type { VercelRequest, VercelResponse } from "@vercel/node";
+import { errorResponse } from "./anthropic";
+
 /**
- * Shared password gate for /api/* edge handlers.
+ * Shared password gate for /api/* handlers (Node serverless runtime).
  *
  * The site is publicly reachable but the cost surface (any handler that
  * calls Anthropic) requires a shared password. The browser client stores
@@ -7,17 +10,14 @@
  *
  * Usage at the top of a handler:
  *
- *   const denied = requireAuth(req);
- *   if (denied) return denied;
+ *   if (!requireAuth(req, res)) return;
  *
  * If SITE_PASSWORD is unset on the server, every request is denied with
  * 503 — fail-closed so a misconfigured deploy can't silently leak credits.
  */
-import { errorResponse } from "./anthropic";
 
 export const AUTH_HEADER = "x-gn-password";
 
-/** Constant-time string compare to avoid trivial timing leaks. */
 function safeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
   let mismatch = 0;
@@ -27,17 +27,22 @@ function safeEqual(a: string, b: string): boolean {
   return mismatch === 0;
 }
 
-export function requireAuth(req: Request): Response | null {
+function readHeader(req: VercelRequest, name: string): string {
+  const raw = req.headers[name.toLowerCase()];
+  if (Array.isArray(raw)) return raw[0] ?? "";
+  return raw ?? "";
+}
+
+export function requireAuth(req: VercelRequest, res: VercelResponse): boolean {
   const expected = process.env.SITE_PASSWORD;
   if (!expected) {
-    return errorResponse(
-      "Server misconfigured: SITE_PASSWORD not set",
-      503
-    );
+    errorResponse(res, "Server misconfigured: SITE_PASSWORD not set", 503);
+    return false;
   }
-  const provided = req.headers.get(AUTH_HEADER) ?? "";
+  const provided = readHeader(req, AUTH_HEADER);
   if (!provided || !safeEqual(provided, expected)) {
-    return errorResponse("Unauthorized", 401);
+    errorResponse(res, "Unauthorized", 401);
+    return false;
   }
-  return null;
+  return true;
 }

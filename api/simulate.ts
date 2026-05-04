@@ -1,4 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
+import type { VercelRequest, VercelResponse } from "@vercel/node";
 import {
   SimulateRequestSchema,
   SimulateResponseSchema,
@@ -19,7 +20,7 @@ import {
 } from "./_shared/anthropic";
 import { requireAuth } from "./_shared/auth";
 
-export const config = { runtime: "edge" };
+export const config = { maxDuration: 60 };
 
 /**
  * POST /api/simulate
@@ -167,25 +168,26 @@ const RESPONSE_TOOL: Anthropic.Messages.Tool = {
   },
 };
 
-export default async function handler(req: Request): Promise<Response> {
-  if (req.method !== "POST") return errorResponse("Method not allowed", 405);
+export default async function handler(
+  req: VercelRequest,
+  res: VercelResponse
+): Promise<void> {
+  if (req.method !== "POST") return errorResponse(res, "Method not allowed", 405);
 
-  const denied = requireAuth(req);
-  if (denied) return denied;
+  if (!requireAuth(req, res)) return;
 
-  const limited = checkRateLimit(req);
-  if (limited) return limited;
+  if (!checkRateLimit(req, res)) return;
 
   let raw: unknown;
   try {
-    raw = await readJson(req);
+    raw = readJson(req);
   } catch (e) {
-    return errorResponse((e as Error).message, 400);
+    return errorResponse(res, (e as Error).message, 400);
   }
 
   const parsed = SimulateRequestSchema.safeParse(raw);
   if (!parsed.success) {
-    return errorResponse(parsed.error.message, 400);
+    return errorResponse(res, parsed.error.message, 400);
   }
   const { brief, refinements = [], totalUsers } = parsed.data;
 
@@ -193,7 +195,7 @@ export default async function handler(req: Request): Promise<Response> {
   try {
     client = getAnthropic();
   } catch (e) {
-    return errorResponse((e as Error).message, 500);
+    return errorResponse(res, (e as Error).message, 500);
   }
 
   const userPrompt = [
@@ -220,16 +222,17 @@ export default async function handler(req: Request): Promise<Response> {
       (b: { type: string }) => b.type === "tool_use"
     );
     if (!toolUse || toolUse.type !== "tool_use") {
-      return errorResponse("Model did not return a tool_use block", 502);
+      return errorResponse(res, "Model did not return a tool_use block", 502);
     }
     toolInput = toolUse.input;
   } catch (e) {
-    return errorResponse(`Anthropic call failed: ${(e as Error).message}`, 502);
+    return errorResponse(res, `Anthropic call failed: ${(e as Error).message}`, 502);
   }
 
   const validated = SimulateResponseSchema.safeParse(toolInput);
   if (!validated.success) {
     return errorResponse(
+      res,
       `Model output failed schema validation: ${validated.error.message}`,
       502
     );
@@ -246,7 +249,7 @@ export default async function handler(req: Request): Promise<Response> {
   };
 
   const response: SimulateResponse = normaliseDistribution(conserved);
-  return jsonResponse(response);
+  jsonResponse(res, response);
 }
 
 /** Defensive: scale the distribution so the tags sum to exactly 100. */
@@ -378,21 +381,29 @@ const RATE_LIMIT_MAX = 30;
 const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
 const rateLimitHits = new Map<string, number[]>();
 
-function checkRateLimit(req: Request): Response | null {
+function readHeader(req: VercelRequest, name: string): string {
+  const raw = req.headers[name];
+  if (Array.isArray(raw)) return raw[0] ?? "";
+  return raw ?? "";
+}
+
+function checkRateLimit(req: VercelRequest, res: VercelResponse): boolean {
   const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
+    readHeader(req, "x-forwarded-for").split(",")[0]?.trim() ||
+    readHeader(req, "x-real-ip") ||
     "unknown";
   const now = Date.now();
   const cutoff = now - RATE_LIMIT_WINDOW_MS;
   const hits = (rateLimitHits.get(ip) ?? []).filter((t) => t > cutoff);
   if (hits.length >= RATE_LIMIT_MAX) {
-    return errorResponse(
+    errorResponse(
+      res,
       `Rate limit: max ${RATE_LIMIT_MAX} simulations per hour. Try again later.`,
       429
     );
+    return false;
   }
   hits.push(now);
   rateLimitHits.set(ip, hits);
-  return null;
+  return true;
 }

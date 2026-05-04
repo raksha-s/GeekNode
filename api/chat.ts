@@ -1,3 +1,4 @@
+import type { VercelRequest, VercelResponse } from "@vercel/node";
 import {
   ChatRequestSchema,
   type ChatRequest,
@@ -10,7 +11,7 @@ import {
 } from "./_shared/anthropic";
 import { requireAuth } from "./_shared/auth";
 
-export const config = { runtime: "edge" };
+export const config = { maxDuration: 60 };
 
 /**
  * POST /api/chat
@@ -25,72 +26,67 @@ export const config = { runtime: "edge" };
 
 const SYSTEM_PROMPT = `You are GeekNode's refinement assistant. The user is iterating on a product brief that drives a behavioural simulation. Reply concisely (under 120 words). When the user asks for a change to the simulation, restate the change crisply so the next /api/simulate call can pick it up. Do not return JSON — this is a conversational channel.`;
 
-export default async function handler(req: Request): Promise<Response> {
-  if (req.method !== "POST") return errorResponse("Method not allowed", 405);
+export default async function handler(
+  req: VercelRequest,
+  res: VercelResponse
+): Promise<void> {
+  if (req.method !== "POST") return errorResponse(res, "Method not allowed", 405);
 
-  const denied = requireAuth(req);
-  if (denied) return denied;
+  if (!requireAuth(req, res)) return;
 
   let raw: unknown;
   try {
-    raw = await readJson<ChatRequest>(req);
+    raw = readJson<ChatRequest>(req);
   } catch (e) {
-    return errorResponse((e as Error).message, 400);
+    return errorResponse(res, (e as Error).message, 400);
   }
 
   const parsed = ChatRequestSchema.safeParse(raw);
-  if (!parsed.success) return errorResponse(parsed.error.message, 400);
+  if (!parsed.success) return errorResponse(res, parsed.error.message, 400);
   const { brief, messages } = parsed.data;
 
   let client;
   try {
     client = getAnthropic();
   } catch (e) {
-    return errorResponse((e as Error).message, 500);
+    return errorResponse(res, (e as Error).message, 500);
   }
 
-  const stream = new ReadableStream({
-    async start(controller) {
-      const encoder = new TextEncoder();
-      const send = (payload: string) =>
-        controller.enqueue(encoder.encode(`data: ${payload}\n\n`));
+  res.status(200);
+  res.setHeader("content-type", "text/event-stream; charset=utf-8");
+  res.setHeader("cache-control", "no-cache, no-transform");
+  res.setHeader("x-accel-buffering", "no");
+  res.flushHeaders?.();
 
-      try {
-        const upstream = await client.messages.stream({
-          model: getModel(),
-          max_tokens: 1024,
-          system: `${SYSTEM_PROMPT}\n\nCurrent brief:\n${brief}`,
-          messages: messages.map(
-            (m: { role: "user" | "assistant"; content: string }) => ({
-              role: m.role,
-              content: m.content,
-            })
-          ),
-        });
+  const send = (payload: string) => {
+    res.write(`data: ${payload}\n\n`);
+  };
 
-        for await (const event of upstream) {
-          if (
-            event.type === "content_block_delta" &&
-            event.delta.type === "text_delta"
-          ) {
-            send(JSON.stringify({ delta: event.delta.text }));
-          }
-        }
-        send("[DONE]");
-      } catch (e) {
-        send(JSON.stringify({ error: (e as Error).message }));
-      } finally {
-        controller.close();
+  try {
+    const upstream = await client.messages.stream({
+      model: getModel(),
+      max_tokens: 1024,
+      system: `${SYSTEM_PROMPT}\n\nCurrent brief:\n${brief}`,
+      messages: messages.map(
+        (m: { role: "user" | "assistant"; content: string }) => ({
+          role: m.role,
+          content: m.content,
+        })
+      ),
+    });
+
+    for await (const event of upstream) {
+      if (
+        event.type === "content_block_delta" &&
+        event.delta.type === "text_delta"
+      ) {
+        send(JSON.stringify({ delta: event.delta.text }));
       }
-    },
-  });
-
-  return new Response(stream, {
-    status: 200,
-    headers: {
-      "content-type": "text/event-stream; charset=utf-8",
-      "cache-control": "no-cache, no-transform",
-      "x-accel-buffering": "no",
-    },
-  });
+    }
+    send("[DONE]");
+  } catch (e) {
+    send(JSON.stringify({ error: (e as Error).message }));
+  } finally {
+    res.end();
+  }
 }
