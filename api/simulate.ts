@@ -212,7 +212,7 @@ export default async function handler(
   try {
     const message = await client.messages.create({
       model: getModel(),
-      max_tokens: 4096,
+      max_tokens: 6144,
       system: SYSTEM_PROMPT,
       tools: [RESPONSE_TOOL],
       tool_choice: { type: "tool", name: RESPONSE_TOOL.name },
