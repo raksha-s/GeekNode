@@ -30,8 +30,19 @@ function LoginRoute() {
         setError("Wrong password.");
         return;
       }
-      // Any non-401 means the password was accepted (validation/other errors
-      // happen further in the handler — they don't reject auth).
+      if (res.status === 503) {
+        // Server fail-closed when SITE_PASSWORD env var isn't set.
+        setError(
+          "The server isn't configured for access yet. Ask the admin to set SITE_PASSWORD on Vercel."
+        );
+        return;
+      }
+      if (res.status >= 500) {
+        setError(`Server error (${res.status}). Try again in a moment.`);
+        return;
+      }
+      // 2xx / 4xx-other (e.g. 400 bad-request shape) — auth passed; the
+      // handler just rejected the dummy payload, which is fine.
       setPassword(value);
       navigate({ to: "/" });
     } catch {
