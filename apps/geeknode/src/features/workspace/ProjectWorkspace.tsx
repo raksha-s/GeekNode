@@ -7,7 +7,7 @@ import { Toast } from "@geeklego/ui";
 import { GraphCanvas } from "@/components/organisms/GraphCanvas/GraphCanvas";
 import baseMockData from "@/components/organisms/GraphCanvas/mock-data.json";
 import type { FlowEdge, FlowNode } from "@/components/organisms/GraphCanvas/GraphCanvas.types";
-import type { ScenarioGraphPayload, ScenarioTag } from "@api/_shared/types";
+import type { ScenarioTag } from "@api/_shared/types";
 import type { ScenarioGraph } from "@/stores/simulation";
 import { useProjectsStore } from "@/stores/projects";
 import { useWorkspaceLayoutStore } from "@/stores/workspaceLayout";
@@ -21,8 +21,8 @@ import { ScenarioStats } from "./ScenarioStats";
 import { LeftPanel } from "./LeftPanel";
 import { RightPanel } from "./RightPanel";
 import { buildScenarios } from "./buildScenarios";
-import { layoutScenarioGraph } from "./layoutGraph";
 import { attachUserCounts } from "./attachUserCounts";
+import { normaliseScenarios } from "./normaliseScenarios";
 import { ExportModal } from "./ExportModal/ExportModal";
 import { simulateProject } from "@/lib/api/client";
 
@@ -51,36 +51,6 @@ function buildSeedScenarios(totalUsers: number) {
     out[tag] = {
       nodes: attachUserCounts(g.nodes, g.edges, totalUsers),
       edges: g.edges,
-    };
-  }
-  return out;
-}
-
-/**
- * Coerce the wire-format scenario payloads from /api/simulate into the
- * strict xyflow types the store expects. The API leaves `node.type`
- * optional so the model isn't forced to repeat a constant; we fill it
- * in here so the canvas's `nodeTypes` mapping resolves cleanly.
- *
- * Two enrichment passes run at this boundary:
- *   1. `layoutScenarioGraph` — Dagre LR layout (model coords are noisy).
- *   2. `attachUserCounts` — stamp `data.users` so each node card can
- *      show how many of `totalUsers` reach it.
- */
-function normaliseScenarios(
-  scenarios: Record<ScenarioTag, ScenarioGraphPayload>,
-  totalUsers: number
-): Record<ScenarioTag, ScenarioGraph> {
-  const tags: ScenarioTag[] = ["best", "expected", "worst", "new"];
-  const out = {} as Record<ScenarioTag, ScenarioGraph>;
-  for (const tag of tags) {
-    const g = scenarios[tag];
-    const rawNodes = g.nodes.map((n) => ({ ...n, type: "flow" as const })) as FlowNode[];
-    const edges = g.edges as FlowEdge[];
-    const withCounts = attachUserCounts(rawNodes, edges, totalUsers);
-    out[tag] = {
-      nodes: layoutScenarioGraph(withCounts, edges),
-      edges,
     };
   }
   return out;
