@@ -40,6 +40,12 @@ const SYSTEM_PROMPT = `You are GeekNode, a behavioural simulator that turns a pr
 
 Return ONLY a JSON object that matches the provided tool's "result" schema. Each scenario graph must have 5–8 nodes (keep it tight) with realistic step / friction / dropoff / success / hesitation kinds and weighted edges (1–4). Distribution percentages must sum to 100. successRate must be the weighted conversion across scenarios.
 
+CRITICAL — be concise on the trailing fields so the response fits the token budget:
+- summary: 1–2 sentences, under 50 words.
+- insights.perScenario.topFriction / topDropoff: max 3 short items each.
+- insights.recommendations: 3–5 short bullets, one line each.
+ALL five top-level fields (scenarios, distribution, successRate, summary, insights) MUST be populated — never omit any.
+
 CRITICAL — conservation of users (every node must account for 100% of incoming traffic):
 - For every non-terminal node, the percentages on its OUTGOING edges MUST sum to exactly 100. No silent leakage. If the model's instinct is "75% continue, the rest drop off", the remaining 25% MUST be represented as one or more explicit outgoing edges to friction / hesitation / dropoff nodes.
 - Edge labels MUST be in the form "NN%" (e.g. "75%", "12%"). Use whole integers. Do not use ranges, words, or omit the label.
@@ -212,7 +218,7 @@ export default async function handler(
   try {
     const message = await client.messages.create({
       model: getModel(),
-      max_tokens: 6144,
+      max_tokens: 8192,
       system: SYSTEM_PROMPT,
       tools: [RESPONSE_TOOL],
       tool_choice: { type: "tool", name: RESPONSE_TOOL.name },
