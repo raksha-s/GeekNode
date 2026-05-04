@@ -19,10 +19,7 @@ import {
 } from "./_shared/anthropic";
 import { requireAuth } from "./_shared/auth";
 
-// Node serverless runtime (default). Hobby plan allows up to 60s with
-// maxDuration; Edge was capped at 25s and timing out on sonnet's full
-// 4-scenario JSON tool response. See DECISIONS.md F9.
-export const config = { maxDuration: 60 };
+export const config = { runtime: "edge" };
 
 /**
  * POST /api/simulate

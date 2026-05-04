@@ -10,8 +10,7 @@ import {
 } from "./_shared/anthropic";
 import { requireAuth } from "./_shared/auth";
 
-// Node serverless runtime (default) — streaming SSE, 60s budget.
-export const config = { maxDuration: 60 };
+export const config = { runtime: "edge" };
 
 /**
  * POST /api/chat

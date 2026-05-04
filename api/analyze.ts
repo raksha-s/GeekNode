@@ -13,8 +13,7 @@ import {
 } from "./_shared/anthropic";
 import { requireAuth } from "./_shared/auth";
 
-// Node serverless runtime (default) — see api/simulate.ts comment.
-export const config = { maxDuration: 30 };
+export const config = { runtime: "edge" };
 
 /**
  * POST /api/analyze

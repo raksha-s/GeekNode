@@ -12,7 +12,11 @@ import Anthropic from "@anthropic-ai/sdk";
  * server-only and would leak the SDK + key surface into the browser bundle.
  */
 
-export const DEFAULT_MODEL = "claude-sonnet-4-5";
+// Haiku is fast enough to fit the 25s Edge budget on Vercel Hobby. Sonnet
+// is more capable but routinely exceeded the timeout when forced to emit
+// 4 scenario graphs as a single JSON tool response. Override via
+// ANTHROPIC_MODEL env var if you've moved off Hobby. See DECISIONS.md F9.
+export const DEFAULT_MODEL = "claude-haiku-4-5";
 
 export function getAnthropic(): Anthropic {
   const apiKey = process.env.ANTHROPIC_API_KEY;
