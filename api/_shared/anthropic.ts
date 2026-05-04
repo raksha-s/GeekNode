@@ -12,7 +12,12 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
  * server-only and would leak the SDK + key surface into the browser bundle.
  */
 
-export const DEFAULT_MODEL = "claude-sonnet-4-5";
+// Default to Haiku to fit within Hobby's 60s function budget. Sonnet
+// generating 4 scenario graphs at 8192 max_tokens routinely takes
+// 60-90s wall-clock, which exceeds the cap. Haiku at the reduced
+// max_tokens (see simulate.ts) finishes in ~25-30s. Override via
+// ANTHROPIC_MODEL env var (e.g. on Pro plan with 300s budget).
+export const DEFAULT_MODEL = "claude-haiku-4-5";
 
 export function getAnthropic(): Anthropic {
   const apiKey = process.env.ANTHROPIC_API_KEY;

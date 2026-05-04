@@ -38,7 +38,7 @@ export const config = { maxDuration: 60 };
 
 const SYSTEM_PROMPT = `You are GeekNode, a behavioural simulator that turns a product brief into four user-flow scenarios (best, expected, worst, new) and a single cumulative insights summary.
 
-Return ONLY a JSON object that matches the provided tool's "result" schema. Each scenario graph must have 6–14 nodes with realistic step / friction / dropoff / success / hesitation kinds and weighted edges (1–4). Distribution percentages must sum to 100. successRate must be the weighted conversion across scenarios.
+Return ONLY a JSON object that matches the provided tool's "result" schema. Each scenario graph must have 5–8 nodes (keep it tight) with realistic step / friction / dropoff / success / hesitation kinds and weighted edges (1–4). Distribution percentages must sum to 100. successRate must be the weighted conversion across scenarios.
 
 CRITICAL — conservation of users (every node must account for 100% of incoming traffic):
 - For every non-terminal node, the percentages on its OUTGOING edges MUST sum to exactly 100. No silent leakage. If the model's instinct is "75% continue, the rest drop off", the remaining 25% MUST be represented as one or more explicit outgoing edges to friction / hesitation / dropoff nodes.
@@ -212,7 +212,7 @@ export default async function handler(
   try {
     const message = await client.messages.create({
       model: getModel(),
-      max_tokens: 8192,
+      max_tokens: 4096,
       system: SYSTEM_PROMPT,
       tools: [RESPONSE_TOOL],
       tool_choice: { type: "tool", name: RESPONSE_TOOL.name },
