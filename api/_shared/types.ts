@@ -57,6 +57,7 @@ export interface SimulateRequest {
   brief: string;
   refinements?: string[];
   totalUsers?: number;
+  priorRunSummary?: string;
 }
 
 export interface ScenarioInsight {

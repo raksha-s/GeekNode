@@ -57,8 +57,29 @@ export const ContextStep = memo(function ContextStep() {
       >
         <div className="flex flex-col gap-[var(--space-1)]">
           <h1 className="font-display text-[2rem] leading-[1.15] tracking-tight text-[var(--site-fg)] md:text-[2.25rem]">
-            What is this project about?
+            Project Details
           </h1>
+        </div>
+
+        {/* Reference screens come FIRST — the uploaded design is the primary
+         *  signal for the simulation; the written context just supports it. */}
+        <div className="flex flex-col gap-[var(--space-2)]">
+          <span className="text-[var(--text-sm)] font-medium text-[var(--site-fg)]">
+            Reference screens <span className="text-[var(--site-fg-muted)]">(primary)</span>
+          </span>
+          <FileUploadDropzone
+            files={files}
+            onFilesAdded={addFiles}
+            onRemoveFile={removeFile}
+            onRemoveScreen={removeScreen}
+            onReorderScreens={reorderScreens}
+            helperText={
+              hasFiles
+                ? "Drag PDF pages to reorder. Alt+Arrow works when focused."
+                : "Upload your design — this is the main input for the simulation."
+            }
+            error={submitted && !hasFiles}
+          />
         </div>
 
         <div className="flex flex-col gap-[var(--space-2)]">
@@ -66,7 +87,7 @@ export const ContextStep = memo(function ContextStep() {
             htmlFor="wizard-context"
             className="text-[var(--text-sm)] font-medium text-[var(--site-fg)]"
           >
-            Project context
+            Project context <span className="text-[var(--site-fg-muted)]">(supporting)</span>
           </label>
           <Textarea
             id="wizard-context"
@@ -96,25 +117,6 @@ export const ContextStep = memo(function ContextStep() {
               {contextValue.length} / 1500
             </p>
           </div>
-        </div>
-
-        <div className="flex flex-col gap-[var(--space-2)]">
-          <span className="text-[var(--text-sm)] font-medium text-[var(--site-fg)]">
-            Reference screens
-          </span>
-          <FileUploadDropzone
-            files={files}
-            onFilesAdded={addFiles}
-            onRemoveFile={removeFile}
-            onRemoveScreen={removeScreen}
-            onReorderScreens={reorderScreens}
-            helperText={
-              hasFiles
-                ? "Drag PDF pages to reorder. Alt+Arrow works when focused."
-                : "Adding a design reference file is required."
-            }
-            error={submitted && !hasFiles}
-          />
         </div>
 
         <div className="flex flex-col gap-[var(--space-2)]">

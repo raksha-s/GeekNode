@@ -18,10 +18,14 @@ export const DeleteConfirmationModal = memo(function DeleteConfirmationModal({
   return (
     <Modal isOpen={isOpen} onClose={onClose} size="sm" title="Delete project">
       <Modal.Body>
-        <p className="text-[var(--text-sm)] text-[var(--site-fg)]">
-          Move <strong className="font-medium">{projectName}</strong> to trash? You can restore it
-          from the Trash view later.
-        </p>
+        <div className="flex flex-col gap-[var(--space-3)]">
+          <p className="text-[var(--text-sm)] text-[var(--site-fg)]">
+            Delete <strong className="font-medium">{projectName}</strong>?
+          </p>
+          <p className="text-[var(--text-sm)] font-medium text-[var(--node-color-dropoff)]">
+            Once deleted, this project cannot be revived.
+          </p>
+        </div>
       </Modal.Body>
       <Modal.Footer>
         <div className="flex justify-end gap-[var(--space-2)]">
@@ -29,7 +33,7 @@ export const DeleteConfirmationModal = memo(function DeleteConfirmationModal({
             Cancel
           </Button>
           <Button type="button" variant="destructive" onClick={onConfirm}>
-            Move to trash
+            Delete project
           </Button>
         </div>
       </Modal.Footer>

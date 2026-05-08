@@ -6,7 +6,6 @@ import type {
   ProductType,
   ScenarioTag,
   SimulateRequest,
-  SimulateResponse,
 } from "./types";
 
 /**
@@ -74,6 +73,7 @@ export const SimulateRequestSchema = z.object({
   brief: z.string().min(1).max(8000),
   refinements: z.array(z.string().max(2000)).max(40).optional(),
   totalUsers: z.number().int().positive().max(1_000_000).default(1000),
+  priorRunSummary: z.string().max(4000).optional(),
 }) satisfies z.ZodType<SimulateRequest>;
 
 export const ScenarioInsightSchema = z.object({
@@ -92,17 +92,29 @@ const fourTags = <T extends z.ZodTypeAny>(value: T) =>
     new: value,
   });
 
+/**
+ * Trailing fields are optional in the schema because long scenario graphs
+ * sometimes exhaust the token budget before the model writes them. The
+ * handler fills in deterministic defaults (computed from the scenarios)
+ * when any of `distribution / successRate / summary / insights` is
+ * missing, so the UI never sees a half-populated response.
+ */
 export const SimulateResponseSchema = z.object({
   scenarios: fourTags(ScenarioGraphSchema),
-  distribution: fourTags(z.number().min(0).max(100)),
-  successRate: z.number().min(0).max(100),
-  summary: z.string(),
-  insights: z.object({
-    perScenario: fourTags(ScenarioInsightSchema),
-    // Schema is permissive (model may return more); the UI only shows 3.
-    recommendations: z.array(z.string()).max(20),
-  }),
-}) satisfies z.ZodType<SimulateResponse>;
+  distribution: fourTags(z.number().min(0).max(100)).optional(),
+  successRate: z.number().min(0).max(100).optional(),
+  summary: z.string().optional(),
+  insights: z
+    .object({
+      perScenario: fourTags(ScenarioInsightSchema).optional(),
+      recommendations: z.array(z.string()).max(20).optional(),
+    })
+    .optional(),
+});
+// NOTE: schema is intentionally MORE permissive than the SimulateResponse
+// interface — trailing fields are optional in the model output but the
+// handler fills them in with defaults before responding. The wire response
+// always matches SimulateResponse.
 
 /* ── /api/chat ────────────────────────────────────────────────── */
 

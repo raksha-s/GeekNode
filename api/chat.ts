@@ -24,7 +24,7 @@ export const config = { maxDuration: 60 };
  *           terminated by `data: [DONE]\n\n`.
  */
 
-const SYSTEM_PROMPT = `You are GeekNode's refinement assistant. The user is iterating on a product brief that drives a behavioural simulation. Reply concisely (under 120 words). When the user asks for a change to the simulation, restate the change crisply so the next /api/simulate call can pick it up. Do not return JSON — this is a conversational channel.`;
+const SYSTEM_PROMPT = `You are GeekNode's refinement assistant. The user is iterating on a product brief that drives a behavioural simulation. Reply concisely — STRICT cap of 60 words maximum. When the user asks for a change to the simulation, restate the change crisply so the next /api/simulate call can pick it up. Do not return JSON — this is a conversational channel.`;
 
 export default async function handler(
   req: VercelRequest,

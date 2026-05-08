@@ -12,10 +12,13 @@ import type { FlowEdge, FlowNode } from "@/components/organisms/GraphCanvas/Grap
  * pill on the right. Ranksep is generous so edge labels (e.g. "30%")
  * have clear room between columns and don't collide with the cards.
  */
-const NODE_WIDTH = 320;
-const NODE_HEIGHT = 88;
-const RANK_SEP = 160;
-const NODE_SEP = 72;
+const NODE_WIDTH = 340;
+const NODE_HEIGHT = 96;
+// Generous separations so edge paths + percentage labels never bleed onto
+// adjacent node cards on dense scenarios.
+const RANK_SEP = 280;
+const NODE_SEP = 160;
+const EDGE_SEP = 80;
 
 /**
  * Compute deterministic left-to-right positions for a scenario graph.
@@ -29,7 +32,14 @@ export function layoutScenarioGraph(
   edges: FlowEdge[]
 ): FlowNode[] {
   const g = new dagre.graphlib.Graph();
-  g.setGraph({ rankdir: "LR", ranksep: RANK_SEP, nodesep: NODE_SEP });
+  g.setGraph({
+    rankdir: "LR",
+    ranksep: RANK_SEP,
+    nodesep: NODE_SEP,
+    edgesep: EDGE_SEP,
+    marginx: 40,
+    marginy: 40,
+  });
   g.setDefaultEdgeLabel(() => ({}));
 
   for (const n of nodes) {

@@ -22,7 +22,13 @@ export interface UploadedFile {
 }
 
 export type AgeGroup = "13-17" | "18-24" | "25-34" | "35-44" | "45-54" | "55-64" | "65+";
-export type EntryContext = "first-screen" | "deeplink" | "push" | "email" | "search";
+export type EntryContext =
+  | "first-screen"
+  | "deeplink"
+  | "email"
+  | "search"
+  | "pre-platform"
+  | "mixed-journeys";
 
 export interface WizardConfig {
   deviceType: DeviceType;
@@ -32,9 +38,16 @@ export interface WizardConfig {
   personas: string[];
   ageGroups: AgeGroup[];
   entryContext: EntryContext;
-  /** Advanced */
+  /** Free-form description of the user's starting point in the flow
+   *  (e.g. "User signing in", "Logged-in user on home"). */
+  startingPoint?: string;
+  /** Advanced — renamed from "Primary intent" → "Success criteria" in the
+   *  Feedback Phase 1 wizard pass. The store key stays `intent` to keep
+   *  persisted projects readable across the rename. */
   intent?: string;
   accessibilityAware: boolean;
+  /** Deprecated — kept for backwards-compat with persisted projects, but
+   *  removed from the wizard UI in Feedback Phase 1. */
   trafficMix?: "organic" | "paid" | "mixed";
 }
 
@@ -71,9 +84,9 @@ const DEFAULT_CONFIG: WizardConfig = {
   personas: DEFAULT_PERSONAS,
   ageGroups: ["18-24", "25-34", "35-44"],
   entryContext: "first-screen",
+  startingPoint: "",
   intent: "",
   accessibilityAware: true,
-  trafficMix: "mixed",
 };
 
 const initial: Pick<WizardState, "context" | "files" | "figmaUrl" | "config"> = {
@@ -182,10 +195,39 @@ export const AGE_GROUP_PRESETS: readonly AgeGroup[] = [
   "65+",
 ];
 
-export const ENTRY_CONTEXT_OPTIONS: readonly { value: EntryContext; label: string }[] = [
-  { value: "first-screen", label: "First screen / cold start" },
-  { value: "deeplink", label: "Deep link" },
-  { value: "push", label: "Push notification" },
-  { value: "email", label: "Email link" },
-  { value: "search", label: "Search result" },
+export const ENTRY_CONTEXT_OPTIONS: readonly {
+  value: EntryContext;
+  label: string;
+  description: string;
+}[] = [
+  {
+    value: "first-screen",
+    label: "First screen / cold start",
+    description: "First screen user will see when they open the app or platform.",
+  },
+  {
+    value: "deeplink",
+    label: "Deep link / push notification",
+    description: "User came here after a set of actions inside the product.",
+  },
+  {
+    value: "email",
+    label: "Email link",
+    description: "User came here from an external link (email, message, etc.).",
+  },
+  {
+    value: "search",
+    label: "Search result",
+    description: "User searched and landed here.",
+  },
+  {
+    value: "pre-platform",
+    label: "Pre-platform",
+    description: "Users see this before coming to the platform.",
+  },
+  {
+    value: "mixed-journeys",
+    label: "Mixed journeys",
+    description: "Users arrive through multiple different paths.",
+  },
 ];

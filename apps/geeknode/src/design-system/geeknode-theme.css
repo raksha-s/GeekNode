@@ -29,40 +29,56 @@
   --node-dropoff: #ef4444;
   --node-hesitation: #a78bfa;
 
-  /* --- GeekNode "geek-violet" ramp (extends palette for primary CTA).
-   *     Bright saturated indigo, between intergalactic (too navy) and
-   *     light-violet (too pastel). Read in both light + dark themes. */
-  --color-geek-violet-400: #818cf8;
-  --color-geek-violet-500: #6366f1;
-  --color-geek-violet-600: #4f46e5;
-  --color-geek-violet-700: #4338ca;
+  /* --- GeekNode "geek-violet" ramp (Feedback Phase 2 — retargeted to design.md
+   *     FlowMail/Finexa primary palette: #6C63FF → #8B5CF6 gradient).
+   *     The ramp is preserved as a name so every downstream alias keeps working. */
+  --color-geek-violet-400: #A78BFA;
+  --color-geek-violet-500: #8B5CF6;   /* gradient end / glow halo */
+  --color-geek-violet-600: #6C63FF;   /* primary CTA body / brand */
+  --color-geek-violet-700: #5B53EE;   /* hover / pressed */
 
   /* --- Component-token primitives for the GeekNode primary button.
-   *     Lives here (not in a component file) so the radius is referenced
-   *     via a named token rather than a magic number. */
-  --gn-btn-radius: 14px;
+   *     8px radius matches design.md §7.3 Type A CTA. */
+  --gn-btn-radius: 8px;
 
-  /* --- Extended radii for marketing-style rounded surfaces (cards, search) --- */
-  --radius-xl: 20px;
-  --radius-2xl: 24px;
+  /* --- Radii (design.md §5).
+   *     card 12, input/button 8, tag 6, panel 16, large surface 20, pill CTA 24. */
+  --radius-card: 12px;
+  --radius-input: 8px;
+  --radius-tag: 6px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
   --radius-pill: 9999px;
+  --radius-pill-cta: 24px;
 
-  /* --- Floating-panel shadows (workspace) --- */
-  --gn-shadow-floating:
-    0 1px 2px color-mix(in srgb, var(--color-tetsu-kon-blue) 8%, transparent),
-    0 8px 24px color-mix(in srgb, var(--color-tetsu-kon-blue) 10%, transparent);
-  --gn-shadow-topbar:
-    0 1px 2px color-mix(in srgb, var(--color-tetsu-kon-blue) 6%, transparent),
-    0 4px 12px color-mix(in srgb, var(--color-tetsu-kon-blue) 6%, transparent);
+  /* --- Elevation system (design.md §6.1 — four levels).
+   *     Cool grey shadows (no brand tint) match the FlowMail/Finexa look. */
+  --gn-shadow-1:
+    0 1px 3px rgba(0, 0, 0, 0.06),
+    0 1px 2px rgba(0, 0, 0, 0.04);
+  --gn-shadow-2:
+    0 4px 12px rgba(0, 0, 0, 0.08),
+    0 1px 3px rgba(0, 0, 0, 0.04);
+  --gn-shadow-3:
+    0 8px 24px rgba(0, 0, 0, 0.10),
+    0 2px 6px rgba(0, 0, 0, 0.06);
+  --gn-shadow-4:
+    0 20px 60px rgba(0, 0, 0, 0.12),
+    0 8px 20px rgba(0, 0, 0, 0.06);
+  /* Legacy aliases kept so existing utilities (.gn-floating-panel,
+   * .gn-shadow-topbar) point at the new ramp without code changes. */
+  --gn-shadow-floating: var(--gn-shadow-2);
+  --gn-shadow-topbar: var(--gn-shadow-1);
 
-  /* --- Font families.
-   *     Raksha-direction: Replace all Playfair Display with Clash Grotesk.
-   *     The `--font-family-display` token is preserved (kept for any code that
-   *     references font-display utility) but now points at Clash Grotesk. */
-  --font-family-display: "Clash Grotesk", ui-sans-serif, system-ui, sans-serif;
-  --font-family-sans: "Clash Grotesk", ui-sans-serif, system-ui, sans-serif;
-  --font-family-body: "Clash Grotesk", ui-sans-serif, system-ui, sans-serif;
-  --font-family-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* --- Font families (Feedback Phase 2 — Inter-only per design.md §3.1).
+   *     Roboto Mono retained for tabular badges/dates (mono not specified
+   *     in design.md but already the convention for date/version chips). */
+  --font-family-display: "ClashDisplay-Variable", "Clash Display", "Inter", -apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, sans-serif;
+  --font-family-sans: "Inter", -apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, sans-serif;
+  --font-family-numeric: "Inter", -apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, sans-serif;
+  --font-family-body: "Inter", -apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, sans-serif;
+  --font-family-description: "Inter", -apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, sans-serif;
+  --font-family-mono: "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 /* --- Spacing aliases (workspace-CLAUDE-md naming → vendored --spacing-* ramp)
@@ -84,15 +100,19 @@
   --space-16: var(--spacing-16);  /* 64px */
 }
 
-/* --- Semantic tokens — overrides @geeklego/ui defaults for the GeekNode look --- */
+/* --- Semantic tokens — overrides @geeklego/ui defaults for the GeekNode look.
+ *     Surfaces, borders, text aligned to design.md §2.2 (FlowMail/Finexa
+ *     near-black on near-white shell). */
 :root {
-  /* Site surfaces */
-  --site-bg: var(--color-cool-mist);
-  --site-bg-muted: var(--color-nordic-breeze);
-  --site-surface: #ffffff;
-  --site-fg: var(--color-tetsu-kon-blue);
-  --site-fg-muted: color-mix(in srgb, var(--color-tetsu-kon-blue) 65%, transparent);
-  --site-border: color-mix(in srgb, var(--color-tetsu-kon-blue) 12%, transparent);
+  /* Site surfaces (design.md §2.2) */
+  --site-bg: #F0F2F5;             /* outer shell — flat cool grey */
+  --site-bg-muted: #F8F9FA;       /* inner subtle backgrounds, input fields */
+  --site-surface: #FFFFFF;
+  --site-fg: #1A1A2E;             /* near-black with slight blue tint */
+  --site-fg-muted: #6B7280;       /* secondary text */
+  --site-fg-tertiary: #9CA3AF;    /* placeholders, helper text */
+  --site-border: #E8EAED;
+  --site-border-light: #F1F3F5;
 
   /* Brand / action — unified on the geek-violet ramp so every selected/active
    * state across the DS (primary Button, Checkbox, Radio, Slider, Switch,
@@ -121,28 +141,70 @@
 
   /* Graph node card geometry (kept in lockstep with Dagre NODE_WIDTH/HEIGHT
      in layoutGraph.ts so cards never exceed their reserved lane). */
-  --node-card-min-w: 180px;
-  --node-card-max-w: 320px;
+  --node-card-min-w: 240px;
+  --node-card-max-w: 340px;
+
+  /* --- Semantic status palette (design.md §2.3).
+   *     Distinct from --node-* primitives (graph-canvas semantics) so the
+   *     two namespaces never bleed into each other. */
+  --color-success: #10B981;
+  --color-success-bg: #ECFDF5;
+  --color-warning: #F59E0B;
+  --color-warning-bg: #FEF3C7;
+  --color-error: #EF4444;
+  --color-error-bg: #FEE2E2;
+  --color-info: #3B82F6;
+  --color-info-bg: #EFF6FF;
+
+  /* --- Tag / Badge color coding (design.md §2.5).
+   *     Components reading `--gn-tag-*` get the FlowMail pill treatment. */
+  --gn-tag-automated-bg: #EEF0FF;
+  --gn-tag-automated-fg: #6C63FF;
+  --gn-tag-scheduled-bg: #EFF6FF;
+  --gn-tag-scheduled-fg: #3B82F6;
+  --gn-tag-live-bg: #ECFDF5;
+  --gn-tag-live-fg: #10B981;
+}
+
+/* Discord-style dark palette primitives (Feedback Phase 1).
+ * Replaces the previous tetsu-kon (navy/blueish) dark mode with neutral
+ * dark greys matching Discord's app chrome. */
+:root {
+  --gn-discord-bg: #313338;        /* primary surface */
+  --gn-discord-bg-muted: #2b2d31;  /* sidebar / muted surface */
+  --gn-discord-bg-deep: #1e1f22;   /* deepest (gutters, recessed panels) */
+  --gn-discord-surface: #383a40;   /* elevated card / hover */
+  --gn-discord-fg: #f2f3f5;        /* primary text */
+  --gn-discord-fg-muted: #b5bac1;  /* secondary text */
+  --gn-discord-border: #3f4147;    /* subtle border */
 }
 
 [data-theme="dark"] {
-  --site-bg: var(--color-tetsu-kon-blue);
-  --site-bg-muted: color-mix(in srgb, var(--color-tetsu-kon-blue) 85%, #000);
-  --site-surface: color-mix(in srgb, var(--color-tetsu-kon-blue) 92%, #fff 8%);
-  --site-fg: var(--color-cloud-dancer);
-  --site-fg-muted: color-mix(in srgb, var(--color-cloud-dancer) 65%, transparent);
-  --site-border: color-mix(in srgb, var(--color-cloud-dancer) 14%, transparent);
+  --site-bg: var(--gn-discord-bg);
+  --site-bg-muted: var(--gn-discord-bg-muted);
+  --site-surface: var(--gn-discord-surface);
+  --site-fg: var(--gn-discord-fg);
+  --site-fg-muted: var(--gn-discord-fg-muted);
+  --site-border: var(--gn-discord-border);
 
-  /* Primary CTA uses the same geek-violet in both modes (the violet reads on
-   * both cloud-dancer and tetsu-kon-blue). Keeps parity with .gn-btn-gradient. */
+  /* Primary CTA uses the same geek-violet in both modes (close to Discord
+   * blurple #5865f2 — reads on the neutral dark surface). */
   --site-brand: var(--color-geek-violet-500);
-  --site-brand-contrast: var(--color-cloud-dancer);
+  --site-brand-contrast: var(--gn-discord-fg);
 
   /* Dark-mode action-primary: shift one step lighter on the ramp so it stays
-   * readable on the deep navy site background. */
+   * readable on the dark surface. */
   --color-action-primary:        var(--color-geek-violet-500);
   --color-action-primary-hover:  var(--color-geek-violet-400);
   --color-action-primary-active: var(--color-geek-violet-600);
+
+  /* Floating-panel shadows on neutral dark — drop the navy tint, use black. */
+  --gn-shadow-floating:
+    0 1px 2px rgb(0 0 0 / 30%),
+    0 8px 24px rgb(0 0 0 / 40%);
+  --gn-shadow-topbar:
+    0 1px 2px rgb(0 0 0 / 25%),
+    0 4px 12px rgb(0 0 0 / 30%);
 }
 
 /* Dot-grid canvas (brief §2.4) — paired background-color + radial-gradient dots.
@@ -152,7 +214,7 @@
   --dot-color: color-mix(in srgb, var(--color-tetsu-kon-blue) 12%, transparent);
 }
 [data-theme="dark"] {
-  --dot-color: color-mix(in srgb, var(--color-cloud-dancer) 10%, transparent);
+  --dot-color: color-mix(in srgb, var(--gn-discord-fg) 12%, transparent);
 }
 .dot-canvas {
   background-color: var(--site-bg);
@@ -195,9 +257,6 @@
  * All color values flow through color-mix() over GeekNode palette primitives.
  */
 .gn-btn-gradient {
-  /* Body sits on geek-violet-600 (darker than -500) so the cloud-dancer label
-   * has solid contrast; only the bottom 30% drops further toward -700. The
-   * outer glow still uses -500 so the surrounding halo stays luminous. */
   background-image: linear-gradient(
     180deg,
     var(--color-geek-violet-600) 0%,
@@ -206,13 +265,10 @@
   );
   background-color: var(--color-geek-violet-600);
   color: var(--color-cloud-dancer);
-  border-radius: var(--gn-btn-radius);
+  border-radius: var(--radius-pill);
   box-shadow:
-    /* Thin top highlight — keeps the glassy feel without washing out the label */
     inset 0 1px 0 0 color-mix(in srgb, var(--color-cloud-dancer) 18%, transparent),
-    /* Subtle bottom inset to anchor the body */
     inset 0 -1px 1px 0 color-mix(in srgb, var(--color-tetsu-kon-blue) 30%, transparent),
-    /* Resting drop + soft brand glow (uses brighter -500 for the halo) */
     0 1px 2px color-mix(in srgb, var(--color-tetsu-kon-blue) 25%, transparent),
     0 4px 14px color-mix(in srgb, var(--color-geek-violet-500) 25%, transparent);
   transition: box-shadow 200ms ease, transform 150ms ease, background-image 200ms ease;
@@ -313,6 +369,18 @@
   --search-bar-border-radius-lg: var(--radius-pill);
 }
 
+/* ─── Page background (Feedback Phase 2) ────────────────────────────────────
+ * Subtle grid asset behind the dashboard chrome. The PNG fades naturally so
+ * we only need to size + position it; tone is controlled by a low opacity
+ * overlay supplied by the asset itself. */
+.gn-page-bg {
+  background-image: url("/background.png");
+  background-repeat: no-repeat;
+  background-position: top center;
+  background-size: 1200px auto;
+  background-attachment: fixed;
+}
+
 /* ─── Floating-panel utility ────────────────────────────────────────────────
  * Used by the workspace left/right panels to read as floating cards on the
  * canvas. Keeps padding/inset out of the component file. */
@@ -373,6 +441,85 @@
   align-items: center;
   justify-content: flex-start;
   flex-shrink: 0;
+}
+
+/* ─── Typography roles (Feedback Phase 1 spec) ──────────────────────
+ * Four named roles. Apply via class or data-text attribute. Components
+ * that already use a specific font-family token continue to work — these
+ * classes are additive helpers for ad-hoc typography needs.
+ *
+ *   .gn-text-title       — Clash Grotesk, 130% lh, 0.02em ls
+ *   .gn-text-eyebrow     — Clash Grotesk uppercase, 130% lh, 0.2em ls
+ *   .gn-text-numeric     — Clash Grotesk 500, 130% lh, 0 ls
+ *   .gn-text-description — Figtree, 135% lh, 0.01em ls
+ *   .gn-text-mono        — Roboto Mono, 130% lh, 0.01em ls (badges/dates)
+ */
+.gn-text-title,
+[data-text="title"] {
+  font-family: var(--font-family-display);
+  line-height: 1.3;
+  /* Raksha-direction: tighten by 1% on display headings (Clash Grotesk).
+   * Was 0.02em — now -0.01em per design.md visual reference. */
+  letter-spacing: -0.01em;
+}
+
+/* Display headings (h1/h2 set via .font-display utility) — Clash Grotesk
+ * with the same -1% tracking so usage via className matches usage via the
+ * data-text helper.
+ *
+ * Raksha-direction (Phase 2 polish): Clash Grotesk Bold is BANNED. The 700
+ * weight isn't loaded, and we cap font-synthesis so the browser can't fake
+ * bold either. Anything ≥600 inside a display element renders as 500.
+ * `font-synthesis-weight: none` removes the synthesized faux-bold; the
+ * `:where()` rule downshifts the cascade so the element actually stops at 500. */
+.font-display,
+h1.font-display,
+h2.font-display {
+  font-family: var(--font-family-display);
+  letter-spacing: -0.01em;
+  font-synthesis-weight: none;
+}
+.font-display :where(.font-bold, .font-extrabold, .font-black, [class*="font-weight-bold"]),
+.font-display.font-bold,
+.font-display.font-extrabold,
+.font-display.font-black {
+  font-weight: 500;
+}
+.gn-text-eyebrow,
+[data-text="eyebrow"] {
+  font-family: var(--font-family-display);
+  text-transform: uppercase;
+  line-height: 1.3;
+  letter-spacing: 0.2em;
+}
+.gn-text-numeric,
+[data-text="numeric"] {
+  font-family: var(--font-family-numeric);
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+.gn-text-description,
+[data-text="description"] {
+  font-family: var(--font-family-description);
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+}
+.gn-text-mono,
+[data-text="mono"] {
+  font-family: var(--font-family-mono);
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+}
+
+/* Apply Figtree to long-form paragraph copy by default — these read as
+ * "descriptions" per the spec. Keeps Clash Grotesk for headings, buttons,
+ * labels, and other UI chrome (which inherit from body via --font-family-sans). */
+p {
+  font-family: var(--font-family-description);
+  line-height: 1.35;
+  letter-spacing: 0.01em;
 }
 
 /* ─── Export capture mode ──────────────────────────────────────────

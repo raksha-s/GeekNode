@@ -37,7 +37,7 @@ export const WizardLayout = memo(function WizardLayout({
 }: WizardLayoutProps) {
   const navigate = useNavigate();
   return (
-    <div className="flex min-h-[calc(100vh-4rem)] flex-col gap-[var(--space-8)] px-[var(--space-6)] py-[var(--space-8)] md:px-[var(--space-10)]">
+    <div className="gn-page-bg flex min-h-[calc(100vh-4rem)] flex-col gap-[var(--space-8)] bg-[var(--site-bg)] px-[var(--space-6)] py-[var(--space-8)] md:px-[var(--space-10)]">
       <header className="flex items-center justify-between gap-[var(--space-4)]">
         <p className="text-[var(--text-xs)] uppercase tracking-[0.18em] text-[var(--site-fg-muted)]">
           New project

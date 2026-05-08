@@ -38,12 +38,14 @@ export const config = { maxDuration: 60 };
 
 const SYSTEM_PROMPT = `You are GeekNode, a behavioural simulator that turns a product brief into four user-flow scenarios (best, expected, worst, new) and a single cumulative insights summary.
 
-Return ONLY a JSON object that matches the provided tool's "result" schema. Each scenario graph must have 5–8 nodes (keep it tight) with realistic step / friction / dropoff / success / hesitation kinds and weighted edges (1–4). Distribution percentages must sum to 100. successRate must be the weighted conversion across scenarios.
+Return ONLY a JSON object that matches the provided tool's "result" schema. Each scenario graph must have 4–6 nodes (keep it VERY tight to leave token budget for the trailing fields) with realistic step / friction / dropoff / success / hesitation kinds and weighted edges (1–4). Distribution percentages must sum to 100. successRate must be the weighted conversion across scenarios.
+
+CRITICAL — all percentages are WHOLE NUMBERS in the 0–100 range (NEVER fractions in 0–1). successRate must be e.g. 52 (meaning 52%), not 0.52. distribution values like best/expected/worst/new must each be a whole-number percent (sum to 100), not a fraction. If 520 of 1000 simulated users hit the success criteria, successRate is 52 — never 0.52.
 
 CRITICAL — be concise on the trailing fields so the response fits the token budget:
 - summary: 1–2 sentences, under 50 words.
 - insights.perScenario.topFriction / topDropoff: max 3 short items each.
-- insights.recommendations: 3–5 short bullets, one line each.
+- insights.recommendations: up to 5 short bullets (max 5, never more), one line each.
 ALL five top-level fields (scenarios, distribution, successRate, summary, insights) MUST be populated — never omit any.
 
 CRITICAL — conservation of users (every node must account for 100% of incoming traffic):
@@ -56,6 +58,20 @@ CRITICAL — multiple failure modes (do not collapse to binary yes/no):
 - Real flows lose users for several reasons at once: usability friction (confusing UI, unclear copy, too many fields), hesitation (privacy doubt, social proof missing, decision paralysis), and hard drop-off (errors, abandonment, "not interested"). Whenever a step has visible UI complexity, model AT LEAST TWO distinct failure children with different kinds — e.g. a "friction" node for the usability cost AND a "dropoff" node for users who abandon — not a single catch-all.
 - "hesitation" nodes represent users who pause but eventually continue; they should have an outgoing edge back into the main flow with a recovery percentage, plus a smaller leak to dropoff.
 - Use "dashed" edge variant (data.variant: "dashed") for leak edges to friction / dropoff / hesitation; use "solid" for the main happy path.
+
+CRITICAL — UI-affordance failure modes (do not only model navigation/flow failures):
+Friction and dropoff nodes must reflect the FULL range of UI/UX failure modes a designer cares about, not just "user got lost". When a step involves visible UI affordances (buttons, icons, forms, mobile interactions, dense screens), prefer specific affordance-level failure causes over generic "user confused" labels. Draw from this taxonomy:
+- Hit-target size — button / tap target too small (especially on mobile, <44×44pt)
+- Icon / glyph legibility — icon too small, ambiguous, or lacks a text label
+- Thumb-reach (mobile) — primary action sits in the top corner, hard to reach one-handed
+- Findability — the right control exists but users can't locate it (buried in a menu, low contrast, wrong visual weight)
+- Copy / labelling — button label is jargon, CTA verb is unclear, microcopy missing
+- Form friction — too many fields, unclear validation, no inline error recovery
+- Cognitive load — too many choices on one screen, no clear primary action
+- Trust / hesitation — privacy concern, missing social proof, unfamiliar brand, payment anxiety
+- Latency / feedback — action taken but no visible response, user re-taps or abandons
+- Error-state recovery — error shown but no clear path forward
+Pick the most specific failure mode that fits the brief's UI context. Friction-node labels should name the specific affordance issue (e.g. "CTA button too small on mobile", "Icon-only nav unclear", "Primary action below the fold") — not just "User hesitates" or "Confusing step".
 
 Node positions are computed downstream by an auto-layout pass — set them to {x:0,y:0} or any value; they will be discarded.`;
 
@@ -195,7 +211,7 @@ export default async function handler(
   if (!parsed.success) {
     return errorResponse(res, parsed.error.message, 400);
   }
-  const { brief, refinements = [], totalUsers } = parsed.data;
+  const { brief, refinements = [], totalUsers, priorRunSummary } = parsed.data;
 
   let client;
   try {
@@ -208,6 +224,9 @@ export default async function handler(
     `Brief:\n${brief}`,
     refinements.length
       ? `Refinements (latest last):\n${refinements.map((r, i) => `${i + 1}. ${r}`).join("\n")}`
+      : "",
+    priorRunSummary
+      ? `Prior run summary (use as a baseline — keep what was sound, evolve labels and recommendations where the brief or refinements have shifted; do NOT just regenerate from scratch):\n${priorRunSummary}`
       : "",
     `Total simulated users: ${totalUsers}`,
   ]
@@ -244,18 +263,139 @@ export default async function handler(
     );
   }
 
-  const conserved: SimulateResponse = {
-    ...validated.data,
-    scenarios: Object.fromEntries(
-      (Object.keys(validated.data.scenarios) as ScenarioTag[]).map((tag) => [
-        tag,
-        enforceConservation(validated.data.scenarios[tag]),
-      ])
-    ) as Record<ScenarioTag, ScenarioGraphPayload>,
-  };
+  // Conserve flow on every scenario before any default-derivation reads from
+  // the graphs (the synthetic dropoff edges affect conversion estimates).
+  const conservedScenarios = Object.fromEntries(
+    (Object.keys(validated.data.scenarios) as ScenarioTag[]).map((tag) => [
+      tag,
+      enforceConservation(validated.data.scenarios[tag]),
+    ])
+  ) as Record<ScenarioTag, ScenarioGraphPayload>;
 
-  const response: SimulateResponse = normaliseDistribution(conserved);
+  // Trailing fields can be missing when the model hits the token budget.
+  // Fill in deterministic defaults so the client never sees a blank panel.
+  const filled = withDefaults(validated.data, conservedScenarios);
+  const response: SimulateResponse = normalisePercentages(normaliseDistribution(filled));
   jsonResponse(res, response);
+}
+
+/** Default distribution to fall back to when the model omits the field. */
+const DEFAULT_DISTRIBUTION: Record<ScenarioTag, number> = {
+  best: 20,
+  expected: 55,
+  worst: 15,
+  new: 10,
+};
+
+/** Estimate conversion (0–100) from a scenario graph: % of terminals that are
+ *  success-kind. Mirrors the client's buildInsights heuristic so the fallback
+ *  produces stable, sensible numbers without an extra model call. */
+function estimateConversion(graph: ScenarioGraphPayload): number {
+  if (graph.nodes.length === 0) return 0;
+  const sourceIds = new Set(graph.edges.map((e) => e.source));
+  const terminals = graph.nodes.filter((n) => !sourceIds.has(n.id));
+  if (terminals.length === 0) return 0;
+  const successes = terminals.filter((n) => n.data.kind === "success").length;
+  return Math.round((successes / terminals.length) * 100);
+}
+
+function withDefaults(
+  parsed: {
+    distribution?: Record<ScenarioTag, number>;
+    successRate?: number;
+    summary?: string;
+    insights?: {
+      perScenario?: Record<ScenarioTag, { topFriction: string[]; topDropoff: string[]; conversion: number }>;
+      recommendations?: string[];
+    };
+  },
+  scenarios: Record<ScenarioTag, ScenarioGraphPayload>
+): SimulateResponse {
+  const tags: ScenarioTag[] = ["best", "expected", "worst", "new"];
+  const distribution = parsed.distribution ?? DEFAULT_DISTRIBUTION;
+
+  // Per-scenario defaults: pick the first friction and dropoff node labels
+  // from each graph as a best-effort fallback.
+  const perScenario = {} as Record<ScenarioTag, { topFriction: string[]; topDropoff: string[]; conversion: number }>;
+  for (const tag of tags) {
+    const fromModel = parsed.insights?.perScenario?.[tag];
+    if (fromModel) {
+      perScenario[tag] = fromModel;
+      continue;
+    }
+    const g = scenarios[tag];
+    const friction = g.nodes.filter((n) => n.data.kind === "friction").map((n) => n.data.label);
+    const dropoff = g.nodes.filter((n) => n.data.kind === "dropoff").map((n) => n.data.label);
+    perScenario[tag] = {
+      topFriction: friction.slice(0, 3),
+      topDropoff: dropoff.slice(0, 3),
+      conversion: estimateConversion(g),
+    };
+  }
+
+  const successRate =
+    parsed.successRate ??
+    Math.round(
+      tags.reduce(
+        (acc, t) => acc + (distribution[t] * perScenario[t].conversion) / 100,
+        0
+      )
+    );
+
+  const summary =
+    parsed.summary ??
+    `Simulation completed across ${tags.length} scenarios. Cumulative success rate ${successRate}%.`;
+
+  // Recommendations: prefer model output. When the model truncates and ships
+  // an empty array (token budget exhausted on the graphs), derive a small
+  // fallback set from the most-cited friction/dropoff labels across scenarios
+  // so the Insights panel never shows an empty Recommendations section.
+  const fromModel = parsed.insights?.recommendations ?? [];
+  const recommendations =
+    fromModel.length > 0 ? fromModel : deriveFallbackRecommendations(perScenario);
+
+  return {
+    scenarios,
+    distribution,
+    successRate,
+    summary,
+    insights: { perScenario, recommendations },
+  };
+}
+
+/** Derive 3 recommendations from the most-cited friction/dropoff labels
+ *  across scenarios. Used when the model truncates before writing
+ *  `insights.recommendations`. Returns 1–3 short, actionable suggestions. */
+function deriveFallbackRecommendations(
+  perScenario: Record<ScenarioTag, { topFriction: string[]; topDropoff: string[]; conversion: number }>
+): string[] {
+  const tags: ScenarioTag[] = ["expected", "worst", "new", "best"];
+  const frictionTally = new Map<string, number>();
+  const dropoffTally = new Map<string, number>();
+  for (const tag of tags) {
+    for (const f of perScenario[tag].topFriction) {
+      frictionTally.set(f, (frictionTally.get(f) ?? 0) + 1);
+    }
+    for (const d of perScenario[tag].topDropoff) {
+      dropoffTally.set(d, (dropoffTally.get(d) ?? 0) + 1);
+    }
+  }
+  const topFrictions = [...frictionTally.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([label]) => label)
+    .slice(0, 2);
+  const topDropoff = [...dropoffTally.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([label]) => label)[0];
+
+  const recs: string[] = [];
+  for (const f of topFrictions) {
+    recs.push(`Reduce friction at "${f}" — simplify the step or add inline guidance.`);
+  }
+  if (topDropoff) {
+    recs.push(`Recover users abandoning at "${topDropoff}" — surface a clear next action.`);
+  }
+  return recs.slice(0, 3);
 }
 
 /** Defensive: scale the distribution so the tags sum to exactly 100. */
@@ -266,6 +406,33 @@ function normaliseDistribution(r: SimulateResponse): SimulateResponse {
   const scaled = { ...r.distribution };
   for (const t of tags) scaled[t] = Math.round((scaled[t]! / total) * 100);
   return { ...r, distribution: scaled };
+}
+
+/** Defensive: the model occasionally returns successRate (and per-scenario
+ *  conversion) as a fraction in 0–1 instead of a percent in 0–100, which
+ *  Math.round then collapses to 0 or 1 in the UI. Rescale anything that
+ *  looks fractional. */
+function rescalePercent(value: number): number {
+  // Strictly < 1: treat as a 0-1 fraction the model returned by mistake.
+  // A literal 1 means "1%" and must NOT be rescaled to 100.
+  if (value > 0 && value < 1) return Math.round(value * 100);
+  return Math.round(value);
+}
+
+function normalisePercentages(r: SimulateResponse): SimulateResponse {
+  const tags = Object.keys(r.insights.perScenario) as ScenarioTag[];
+  const perScenario = { ...r.insights.perScenario };
+  for (const t of tags) {
+    perScenario[t] = {
+      ...perScenario[t],
+      conversion: rescalePercent(perScenario[t].conversion),
+    };
+  }
+  return {
+    ...r,
+    successRate: rescalePercent(r.successRate),
+    insights: { ...r.insights, perScenario },
+  };
 }
 
 /**

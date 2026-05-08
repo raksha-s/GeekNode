@@ -1,13 +1,11 @@
-import { memo, useCallback, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { memo, useCallback, useMemo, useState } from "react";
 import { Modal } from "@geeklego/ui";
 import { Download, FileJson, FileText, FileType, Loader2 } from "lucide-react";
 import { toPng } from "html-to-image";
 import { jsPDF } from "jspdf";
 import type { ScenarioTag } from "@/stores/projects";
 import type { FlowEdge, FlowNode } from "@/components/organisms/GraphCanvas/GraphCanvas.types";
-import { buildCumulativeInsights } from "../buildInsights";
-import { InsightsReport } from "./InsightsReport";
+import { buildCumulativeInsights, type CumulativeInsights } from "../buildInsights";
 import type { ExportFormat, ExportModalProps } from "./ExportModal.types";
 
 const FORMAT_OPTIONS: Array<{
@@ -17,9 +15,9 @@ const FORMAT_OPTIONS: Array<{
   icon: typeof FileText;
 }> = [
   {
-    value: "txt",
-    label: "Text (.txt)",
-    description: "Structured plain-text summary — readable in any editor.",
+    value: "md",
+    label: "Markdown (.md)",
+    description: "Structured \"what to do next\" report — readable in any markdown viewer.",
     icon: FileText,
   },
   {
@@ -31,7 +29,7 @@ const FORMAT_OPTIONS: Array<{
   {
     value: "pdf",
     label: "PDF report (.pdf)",
-    description: "Two pages: graph canvas and a polished insights report.",
+    description: "Two pages: graph canvas and an insights report rendered as text.",
     icon: FileType,
   },
 ];
@@ -77,6 +75,7 @@ function buildFilename(
   lastRunAt: string,
   ext: string
 ): string {
+  if (ext === "md") return "Userbehavior.md";
   return `${slugify(projectName)}-${scenario}-${formatYYYYMMDD(lastRunAt)}.${ext}`;
 }
 
@@ -106,87 +105,132 @@ function timeAgo(iso: string): string {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
-function buildTxt(props: ExportModalProps): string {
-  const { projectName, sim, totalUsers, briefContext } = props;
-  const scenario = sim.activeScenario;
+function buildMarkdown(props: ExportModalProps): string {
+  const { projectName, sim, totalUsers, briefContext, refinements } = props;
+  const activeScenario = sim.activeScenario;
   const insights = buildCumulativeInsights(sim, totalUsers, briefContext ?? "");
-  const graph = sim.scenarios[scenario];
+  const cumulative = sim.cumulative;
+  const tags: ScenarioTag[] = ["best", "expected", "worst", "new"];
 
   const lines: string[] = [];
-  lines.push("GeekNode Simulation Export");
-  lines.push("==========================");
+
+  // ── Header ────────────────────────────────────────────────────
+  lines.push(`# ${projectName} — Simulation Report`);
   lines.push("");
-  lines.push(`Project:       ${projectName}`);
-  lines.push(`Scenario:      ${SCENARIO_LABEL[scenario]}`);
-  lines.push(`Run at:        ${new Date(sim.lastRunAt).toISOString()}`);
-  lines.push(`Total users:   ${totalUsers.toLocaleString()}`);
-  lines.push(`Success rate:  ${insights.successRate}%`);
-  if (briefContext?.trim()) {
-    lines.push("");
-    lines.push("Brief");
-    lines.push("-----");
-    lines.push(briefContext.trim());
-  }
-
+  lines.push(`- **Active scenario:** ${SCENARIO_LABEL[activeScenario]}`);
+  lines.push(`- **Run at:** ${new Date(sim.lastRunAt).toISOString()}`);
+  lines.push(`- **Total simulated users:** ${totalUsers.toLocaleString()}`);
+  lines.push(`- **Cumulative success rate:** ${insights.successRate}%`);
   lines.push("");
-  lines.push("Summary");
-  lines.push("-------");
-  lines.push(insights.summary);
 
-  lines.push("");
-  lines.push("Outcome distribution");
-  lines.push("--------------------");
-  for (const row of insights.distribution) {
-    lines.push(
-      `- ${SCENARIO_LABEL[row.tag].padEnd(12)} ${String(row.percent).padStart(3)}%  (${row.users.toLocaleString()} users)`
-    );
-  }
-
-  if (insights.topFriction) {
-    lines.push("");
-    lines.push("Top friction");
-    lines.push("------------");
-    lines.push(insights.topFriction.label);
-  }
-  if (insights.topDropoff) {
-    lines.push("");
-    lines.push("Largest drop-off");
-    lines.push("----------------");
-    lines.push(insights.topDropoff.label);
-  }
-
+  // ── What to do next (recommendations first — this is the point) ─
   if (insights.recommendations.length > 0) {
+    lines.push("## What to do next");
     lines.push("");
-    lines.push("Recommendations");
-    lines.push("---------------");
     insights.recommendations.forEach((r, i) => {
       lines.push(`${i + 1}. ${r}`);
     });
+    lines.push("");
   }
 
+  // ── Summary ───────────────────────────────────────────────────
+  lines.push("## Summary");
   lines.push("");
-  lines.push(`Flow nodes (${SCENARIO_LABEL[scenario]})`);
-  lines.push("--------------------------------------");
-  for (const n of graph.nodes as FlowNode[]) {
-    const tag = KIND_TAG[n.data.kind] ?? n.data.kind;
-    const users =
-      n.data.users !== undefined ? ` — ${n.data.users.toLocaleString()} users` : "";
-    const sub = n.data.sublabel ? ` (${n.data.sublabel})` : "";
-    lines.push(`[${tag}] ${n.data.label}${sub}${users}`);
+  lines.push(insights.summary);
+  lines.push("");
+
+  // ── Outcome distribution ──────────────────────────────────────
+  lines.push("## Outcome distribution");
+  lines.push("");
+  lines.push("| Scenario | Share | Users |");
+  lines.push("| --- | ---: | ---: |");
+  for (const row of insights.distribution) {
+    lines.push(
+      `| ${SCENARIO_LABEL[row.tag]} | ${row.percent}% | ${row.users.toLocaleString()} |`
+    );
+  }
+  lines.push("");
+
+  // ── Top friction / dropoff (cumulative view) ──────────────────
+  if (insights.topFriction || insights.topDropoff) {
+    lines.push("## Friction & drop-off highlights");
+    lines.push("");
+    if (insights.topFriction) {
+      lines.push(`- **Top friction:** ${insights.topFriction.label}`);
+    }
+    if (insights.topDropoff) {
+      lines.push(`- **Largest drop-off:** ${insights.topDropoff.label}`);
+    }
+    lines.push("");
   }
 
+  // ── Per-scenario data ─────────────────────────────────────────
+  lines.push("## Per-scenario breakdown");
   lines.push("");
-  lines.push("Edges");
-  lines.push("-----");
-  const nodeNames = new Map(graph.nodes.map((n) => [n.id, n.data.label]));
-  for (const e of graph.edges as FlowEdge[]) {
-    const from = nodeNames.get(e.source) ?? e.source;
-    const to = nodeNames.get(e.target) ?? e.target;
-    const label = edgeLabel(e);
-    lines.push(`${from} -> ${to}${label ? `: ${label}` : ""}`);
+  for (const tag of tags) {
+    const graph = sim.scenarios[tag];
+    if (!graph) continue;
+    const perScenario = cumulative?.perScenario[tag];
+    lines.push(`### ${SCENARIO_LABEL[tag]}${tag === activeScenario ? " (active)" : ""}`);
+    lines.push("");
+    if (perScenario) {
+      lines.push(`- **Conversion:** ${Math.round(perScenario.conversion)}%`);
+      if (perScenario.topFriction.length > 0) {
+        lines.push(`- **Top friction:**`);
+        for (const f of perScenario.topFriction) lines.push(`  - ${f}`);
+      }
+      if (perScenario.topDropoff.length > 0) {
+        lines.push(`- **Top drop-off:**`);
+        for (const d of perScenario.topDropoff) lines.push(`  - ${d}`);
+      }
+      lines.push("");
+    }
+
+    // Flow nodes
+    lines.push(`**Flow nodes** (${graph.nodes.length})`);
+    lines.push("");
+    for (const n of graph.nodes as FlowNode[]) {
+      const kind = KIND_TAG[n.data.kind] ?? n.data.kind;
+      const users =
+        n.data.users !== undefined ? ` — ${n.data.users.toLocaleString()} users` : "";
+      const sub = n.data.sublabel ? ` _(${n.data.sublabel})_` : "";
+      lines.push(`- \`${kind}\` **${n.data.label}**${sub}${users}`);
+    }
+    lines.push("");
+
+    // Edges
+    if (graph.edges.length > 0) {
+      lines.push(`**Edges**`);
+      lines.push("");
+      const nodeNames = new Map(graph.nodes.map((n) => [n.id, n.data.label]));
+      for (const e of graph.edges as FlowEdge[]) {
+        const from = nodeNames.get(e.source) ?? e.source;
+        const to = nodeNames.get(e.target) ?? e.target;
+        const label = edgeLabel(e);
+        lines.push(`- ${from} → ${to}${label ? ` — ${label}` : ""}`);
+      }
+      lines.push("");
+    }
   }
 
-  lines.push("");
+  // ── Original brief ────────────────────────────────────────────
+  if (briefContext?.trim()) {
+    lines.push("## Original brief");
+    lines.push("");
+    lines.push(briefContext.trim());
+    lines.push("");
+  }
+
+  // ── Refinements ───────────────────────────────────────────────
+  if (refinements && refinements.length > 0) {
+    lines.push("## Refinements");
+    lines.push("");
+    refinements.forEach((r, i) => {
+      lines.push(`${i + 1}. ${r}`);
+    });
+    lines.push("");
+  }
+
   return lines.join("\n");
 }
 
@@ -280,6 +324,201 @@ function addImagePage(pdf: jsPDF, img: CapturedImage, isFirst: boolean) {
   pdf.addImage(img.dataUrl, "PNG", x, y, drawW, drawH);
 }
 
+const SCENARIO_LABELS: Record<ScenarioTag, string> = SCENARIO_LABEL;
+
+/**
+ * Render the insights report as native PDF text on a portrait A4 page.
+ * Wraps long lines, paginates with addPage when content overflows, so the
+ * full insights set is always included even on long reports.
+ */
+function renderInsightsTextPage(
+  pdf: jsPDF,
+  insights: CumulativeInsights,
+  meta: {
+    projectName: string;
+    scenario: ScenarioTag;
+    totalUsers: number;
+    lastRunLabel: string;
+    briefContext?: string;
+    refinements?: string[];
+    perScenario?: Record<ScenarioTag, { topFriction: string[]; topDropoff: string[]; conversion: number }>;
+  }
+): void {
+  pdf.addPage("a4", "portrait");
+  const pageW = pdf.internal.pageSize.getWidth();
+  const pageH = pdf.internal.pageSize.getHeight();
+  const marginX = 48;
+  const marginTop = 56;
+  const marginBottom = 56;
+  const contentW = pageW - marginX * 2;
+  let y = marginTop;
+
+  const ensureSpace = (need: number) => {
+    if (y + need > pageH - marginBottom) {
+      pdf.addPage("a4", "portrait");
+      y = marginTop;
+    }
+  };
+
+  const writeWrapped = (text: string, opts: { size: number; lineHeight?: number; bold?: boolean; color?: [number, number, number]; gapAfter?: number }) => {
+    const { size, bold, color, gapAfter = 0 } = opts;
+    const lineHeight = opts.lineHeight ?? size * 1.35;
+    pdf.setFont("helvetica", bold ? "bold" : "normal");
+    pdf.setFontSize(size);
+    if (color) pdf.setTextColor(color[0], color[1], color[2]);
+    else pdf.setTextColor(20, 20, 20);
+    const lines = pdf.splitTextToSize(text, contentW) as string[];
+    for (const line of lines) {
+      ensureSpace(lineHeight);
+      pdf.text(line, marginX, y);
+      y += lineHeight;
+    }
+    if (gapAfter) y += gapAfter;
+  };
+
+  const writeSectionTitle = (text: string) => {
+    ensureSpace(24);
+    y += 6;
+    writeWrapped(text.toUpperCase(), {
+      size: 9,
+      bold: true,
+      color: [120, 120, 130],
+      gapAfter: 4,
+    });
+  };
+
+  const writeDivider = () => {
+    ensureSpace(8);
+    pdf.setDrawColor(220, 220, 225);
+    pdf.setLineWidth(0.5);
+    pdf.line(marginX, y, pageW - marginX, y);
+    y += 10;
+  };
+
+  // ── Header
+  writeWrapped("GEEKNODE SIMULATION REPORT", {
+    size: 9,
+    bold: true,
+    color: [120, 120, 130],
+    gapAfter: 4,
+  });
+  writeWrapped(meta.projectName, { size: 22, bold: true, gapAfter: 4 });
+  writeWrapped(
+    `Scenario: ${SCENARIO_LABELS[meta.scenario]} · ${meta.totalUsers.toLocaleString()} simulated users · Last run ${meta.lastRunLabel}`,
+    { size: 10, color: [100, 100, 110], gapAfter: 8 }
+  );
+  writeDivider();
+
+  // ── Success rate
+  writeSectionTitle("Success rate");
+  writeWrapped(
+    `${insights.successRate}%  of ${insights.totalUsers.toLocaleString()} simulated users`,
+    { size: 22, bold: true, gapAfter: 12 }
+  );
+
+  // ── Summary
+  if (insights.summary?.trim()) {
+    writeSectionTitle("Summary");
+    writeWrapped(insights.summary, { size: 11, gapAfter: 10 });
+  }
+
+  // ── Outcome distribution
+  writeSectionTitle("Outcome distribution");
+  for (const row of insights.distribution) {
+    writeWrapped(
+      `${SCENARIO_LABELS[row.tag]}  —  ${row.percent}% · ${row.users.toLocaleString()} users`,
+      { size: 11, bold: true, gapAfter: 1 }
+    );
+    const def = insights.definitions[row.tag];
+    if (def) {
+      writeWrapped(def, { size: 10, color: [110, 110, 120], gapAfter: 6 });
+    }
+  }
+  y += 4;
+
+  // ── Where users struggle
+  if (insights.topFriction || insights.topDropoff) {
+    writeSectionTitle("Where users struggle");
+    if (insights.topFriction) {
+      writeWrapped(`Top friction:  ${insights.topFriction.label}`, {
+        size: 11,
+        gapAfter: 4,
+      });
+    }
+    if (insights.topDropoff) {
+      writeWrapped(`Largest drop-off:  ${insights.topDropoff.label}`, {
+        size: 11,
+        gapAfter: 8,
+      });
+    }
+  }
+
+  // ── Recommendations
+  if (insights.recommendations.length > 0) {
+    writeSectionTitle("Recommendations");
+    insights.recommendations.forEach((rec, i) => {
+      writeWrapped(`${i + 1}.  ${rec}`, { size: 11, gapAfter: 4 });
+    });
+    y += 4;
+  }
+
+  // ── Per-scenario breakdown
+  if (meta.perScenario) {
+    writeSectionTitle("Per-scenario breakdown");
+    const tags: ScenarioTag[] = ["best", "expected", "worst", "new"];
+    for (const tag of tags) {
+      const ps = meta.perScenario[tag];
+      if (!ps) continue;
+      writeWrapped(
+        `${SCENARIO_LABELS[tag]}  —  Conversion ${Math.round(ps.conversion)}%`,
+        { size: 11, bold: true, gapAfter: 2 }
+      );
+      if (ps.topFriction.length > 0) {
+        writeWrapped(`Top friction: ${ps.topFriction.join("; ")}`, {
+          size: 10,
+          color: [110, 110, 120],
+          gapAfter: 2,
+        });
+      }
+      if (ps.topDropoff.length > 0) {
+        writeWrapped(`Top drop-off: ${ps.topDropoff.join("; ")}`, {
+          size: 10,
+          color: [110, 110, 120],
+          gapAfter: 6,
+        });
+      } else {
+        y += 4;
+      }
+    }
+  }
+
+  // ── Original brief
+  if (meta.briefContext?.trim()) {
+    writeSectionTitle("Original brief");
+    writeWrapped(meta.briefContext.trim(), { size: 10, gapAfter: 8 });
+  }
+
+  // ── Refinements
+  if (meta.refinements && meta.refinements.length > 0) {
+    writeSectionTitle("Refinements");
+    meta.refinements.forEach((r, i) => {
+      writeWrapped(`${i + 1}.  ${r}`, { size: 10, gapAfter: 3 });
+    });
+  }
+
+  // ── Footer (last page only)
+  ensureSpace(20);
+  y = pageH - marginBottom + 20;
+  pdf.setFont("helvetica", "normal");
+  pdf.setFontSize(9);
+  pdf.setTextColor(140, 140, 150);
+  pdf.text(
+    `Generated by GeekNode · ${new Date().toISOString().slice(0, 10)}`,
+    marginX,
+    y
+  );
+}
+
 /**
  * ExportModal — Phase 9.
  *
@@ -292,14 +531,10 @@ function addImagePage(pdf: jsPDF, img: CapturedImage, isFirst: boolean) {
  *            section fits without scrolling.
  */
 export const ExportModal = memo(function ExportModal(props: ExportModalProps) {
-  const { isOpen, onClose, projectName, sim, totalUsers, briefContext } = props;
-  const [format, setFormat] = useState<ExportFormat>("txt");
+  const { isOpen, onClose, projectName, sim, totalUsers, briefContext, refinements } = props;
+  const [format, setFormat] = useState<ExportFormat>("md");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** Mounts the off-screen InsightsReport during capture so html-to-image
-   *  can read its computed styles before we tear it down. */
-  const [renderReport, setRenderReport] = useState(false);
-  const reportRef = useRef<HTMLDivElement>(null);
 
   const scenario = sim.activeScenario;
   const lastRunAt = sim.lastRunAt;
@@ -313,9 +548,9 @@ export const ExportModal = memo(function ExportModal(props: ExportModalProps) {
     setError(null);
     setBusy(true);
     try {
-      if (format === "txt") {
-        const blob = new Blob([buildTxt(props)], { type: "text/plain;charset=utf-8" });
-        downloadBlob(blob, buildFilename(projectName, scenario, lastRunAt, "txt"));
+      if (format === "md") {
+        const blob = new Blob([buildMarkdown(props)], { type: "text/markdown;charset=utf-8" });
+        downloadBlob(blob, buildFilename(projectName, scenario, lastRunAt, "md"));
         onClose();
         return;
       }
@@ -334,33 +569,20 @@ export const ExportModal = memo(function ExportModal(props: ExportModalProps) {
       document.body.classList.add("geeknode-exporting");
       // 2. Ask the live ReactFlow instance to fit all nodes into view.
       window.dispatchEvent(new Event("geeknode:fit-view"));
-      // 3. Mount the off-screen InsightsReport so it's measurable.
-      setRenderReport(true);
-      // Give React + xyflow + the off-screen report two frames + a buffer
-      // to commit layout before we measure / capture.
+      // Give React + xyflow two frames + a buffer to commit layout before
+      // we measure / capture the canvas.
       await new Promise((r) => requestAnimationFrame(() => r(null)));
       await new Promise((r) => requestAnimationFrame(() => r(null)));
       await new Promise((r) => setTimeout(r, 400));
 
       let graphImg: CapturedImage;
-      let reportImg: CapturedImage;
       try {
         graphImg = await captureImage(graphEl);
-        const reportEl = reportRef.current;
-        if (!reportEl) throw new Error("Insights report failed to mount.");
-        const rect = reportEl.getBoundingClientRect();
-        if (rect.width < 100 || rect.height < 100) {
-          throw new Error(
-            `Insights report has zero size (${rect.width}x${rect.height}) — capture would be blank.`
-          );
-        }
-        reportImg = await captureImage(reportEl);
       } finally {
         document.body.classList.remove("geeknode-exporting");
-        setRenderReport(false);
       }
 
-      // 4. Pick orientation per page so the image dominates the layout.
+      // Page 1: graph image (orientation chosen to fit the canvas aspect).
       const graphLandscape = graphImg.width >= graphImg.height;
       const pdf = new jsPDF({
         orientation: graphLandscape ? "landscape" : "portrait",
@@ -369,22 +591,20 @@ export const ExportModal = memo(function ExportModal(props: ExportModalProps) {
         compress: true,
       });
       addImagePage(pdf, graphImg, true);
-      // Insights report is portrait-shaped (1200xN with N typically > 1200).
-      pdf.addPage("a4", "portrait");
-      const pageW = pdf.internal.pageSize.getWidth();
-      const pageH = pdf.internal.pageSize.getHeight();
-      const margin = 24;
-      const ratio = Math.min((pageW - margin * 2) / reportImg.width, (pageH - margin * 2) / reportImg.height);
-      const drawW = reportImg.width * ratio;
-      const drawH = reportImg.height * ratio;
-      pdf.addImage(
-        reportImg.dataUrl,
-        "PNG",
-        (pageW - drawW) / 2,
-        (pageH - drawH) / 2,
-        drawW,
-        drawH
-      );
+
+      // Page 2+: native PDF text rendering of all insights. Pagination is
+      // automatic when content overflows, so the full report is always
+      // present even when recommendations / per-scenario breakdowns are long.
+      const insights = buildCumulativeInsights(sim, totalUsers, briefContext ?? "");
+      renderInsightsTextPage(pdf, insights, {
+        projectName,
+        scenario,
+        totalUsers,
+        lastRunLabel: timeAgo(sim.lastRunAt),
+        briefContext,
+        refinements,
+        perScenario: sim.cumulative?.perScenario,
+      });
 
       const blob = pdf.output("blob");
       downloadBlob(blob, buildFilename(projectName, scenario, lastRunAt, "pdf"));
@@ -504,39 +724,6 @@ export const ExportModal = memo(function ExportModal(props: ExportModalProps) {
           </div>
         </Modal.Footer>
       </Modal>
-
-      {/* Capture surface for the insights page. Mounted in normal flow at
-          fixed-top-left with opacity 0 so the browser computes layout +
-          styles correctly (off-screen `left:-10000px` mounts caused
-          html-to-image to capture a blank rectangle). The report is
-          captured then unmounted. */}
-      {renderReport && typeof document !== "undefined"
-        ? createPortal(
-            <div
-              ref={reportRef}
-              aria-hidden="true"
-              style={{
-                position: "fixed",
-                left: 0,
-                top: 0,
-                opacity: 0,
-                pointerEvents: "none",
-                zIndex: -1,
-                width: "1200px",
-              }}
-            >
-              <InsightsReport
-                projectName={projectName}
-                scenario={scenario}
-                sim={sim}
-                totalUsers={totalUsers}
-                briefContext={briefContext}
-                lastRunLabel={timeAgo(sim.lastRunAt)}
-              />
-            </div>,
-            document.body
-          )
-        : null}
     </>
   );
 });

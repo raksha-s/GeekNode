@@ -8,8 +8,8 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from "react";
-import { ImageOff, MessageCircle, Paperclip, Pencil, Sparkles, X } from "lucide-react";
-import { Input, Textarea, VisuallyHidden } from "@geeklego/ui";
+import { ArrowUp, Check, ImageOff, Paperclip, Pencil, X } from "lucide-react";
+import { Modal, Textarea, VisuallyHidden } from "@geeklego/ui";
 import {
   useWorkspaceContextStore,
   type ChatMessage,
@@ -20,11 +20,41 @@ import { streamChat } from "@/lib/api/client";
 
 interface LeftPanelProps {
   projectId: string;
-  /** Triggered by the "Re-simulate" button in the composer. */
-  onResimulate: () => void;
+  /**
+   * Triggered by the "Re-simulate" button in the composer. When called from
+   * a chat submit, the corresponding user-message id is passed so the
+   * "Simulation Done in Xs ✓" chip can stamp on that bubble.
+   */
+  onResimulate: (messageId?: string) => void;
   isResimulating: boolean;
   isDirty: boolean;
 }
+
+/** Format a duration in ms as "56s" or "1m 2s". */
+function formatSimDuration(ms: number): string {
+  const totalSec = Math.max(1, Math.round(ms / 1000));
+  if (totalSec < 60) return `${totalSec}s`;
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return s === 0 ? `${m}m` : `${m}m ${s}s`;
+}
+
+const SimulationStatusChip = memo(function SimulationStatusChip({
+  ms,
+}: {
+  ms: number;
+}) {
+  return (
+    <span
+      role="status"
+      className="inline-flex items-center gap-[var(--space-1_5,var(--space-1))] rounded-[var(--radius-full)] px-[var(--space-1)] text-[10px] font-medium uppercase tracking-widest text-[var(--node-color-success)]"
+    >
+      Simulation Done in {formatSimDuration(ms)}
+      <Check size={11} strokeWidth={2.25} aria-hidden="true" />
+    </span>
+  );
+});
+SimulationStatusChip.displayName = "SimulationStatusChip";
 
 const newScreenId = () =>
   globalThis.crypto?.randomUUID?.() ??
@@ -55,6 +85,10 @@ export const LeftPanel = memo(function LeftPanel({
 
   const streamRef = useRef<HTMLDivElement>(null);
   const messageCount = entry?.messages.length ?? 0;
+  // Lifted: the edit-context affordance now lives below the context bubble,
+  // but the editor panel itself still renders inside the Composer. Sharing
+  // state lets either surface toggle the same drawer.
+  const [editingContext, setEditingContext] = useState(false);
 
   useLayoutEffect(() => {
     const el = streamRef.current;
@@ -103,8 +137,10 @@ export const LeftPanel = memo(function LeftPanel({
   const handleSubmitChange = useCallback(
     (text: string) => {
       const trimmed = text.trim();
+      let userMsgId: string | undefined;
       if (trimmed) {
-        addMessage(projectId, { role: "user", content: trimmed });
+        const userMsg = addMessage(projectId, { role: "user", content: trimmed });
+        userMsgId = userMsg.id;
         markDirty(projectId);
 
         // Open an empty assistant bubble and stream deltas into it.
@@ -149,21 +185,17 @@ export const LeftPanel = memo(function LeftPanel({
           }
         })();
       }
-      onResimulate();
+      onResimulate(userMsgId);
     },
     [projectId, entry, addMessage, appendToMessage, markDirty, onResimulate]
   );
 
   return (
     <section className="flex min-h-0 flex-1 flex-col bg-[var(--site-surface)]">
-      <header className="flex shrink-0 items-center gap-[var(--space-2)] border-b border-[var(--site-border)] px-[var(--space-4)] py-[var(--space-3)]">
-        <MessageCircle
-          size={16}
-          strokeWidth={1.75}
-          aria-hidden="true"
-          className="text-[var(--color-action-primary)]"
-        />
-        <h2 className="text-sm font-medium text-[var(--site-fg)]">Context &amp; chat</h2>
+      <header className="mx-[12px] flex shrink-0 items-center gap-[var(--space-2)] border-b border-[var(--site-border)] px-[var(--space-3)] pt-[var(--space-4)] pb-[var(--space-3)]">
+        <h2 className="text-[11px] font-medium uppercase tracking-[0.18em] text-[var(--site-fg-muted)]">
+          Context
+        </h2>
       </header>
 
       <div
@@ -171,7 +203,7 @@ export const LeftPanel = memo(function LeftPanel({
         role="log"
         aria-live="polite"
         aria-label="Project context and conversation"
-        className="min-h-0 flex-1 overflow-y-auto px-[var(--space-4)] py-[var(--space-3)]"
+        className="mx-[12px] flex min-h-0 flex-1 flex-col overflow-y-auto px-[var(--space-3)] py-[var(--space-4)]"
       >
         <ol className="flex flex-col gap-[var(--space-3)]">
           <li>
@@ -180,23 +212,43 @@ export const LeftPanel = memo(function LeftPanel({
               screens={entry?.screens ?? []}
               onEditContext={handleEditContext}
               onRemoveScreen={handleRemoveScreen}
+              onEditRequest={() => setEditingContext(true)}
+              isEditing={editingContext}
             />
+            {entry?.lastSimulationMs ? (
+              <div className="mt-[var(--space-1)] ps-[var(--space-1)]">
+                <SimulationStatusChip ms={entry.lastSimulationMs} />
+              </div>
+            ) : null}
           </li>
           {(entry?.messages ?? []).map((m) => (
             <li key={m.id}>
               <ChatBubble message={m} />
+              {m.role === "user" && m.simulationMs ? (
+                <div className="mt-[var(--space-1)] flex justify-end pe-[var(--space-1)]">
+                  <SimulationStatusChip ms={m.simulationMs} />
+                </div>
+              ) : null}
             </li>
           ))}
         </ol>
       </div>
 
       <Composer
-        context={entry?.context ?? ""}
-        onEditContext={handleEditContext}
         onAttach={handleAttach}
         onSubmit={handleSubmitChange}
         isResimulating={isResimulating}
         isDirty={isDirty}
+      />
+
+      <EditBriefModal
+        isOpen={editingContext}
+        initial={entry?.context ?? ""}
+        onClose={() => setEditingContext(false)}
+        onSave={(next) => {
+          handleEditContext(next);
+          setEditingContext(false);
+        }}
       />
     </section>
   );
@@ -210,17 +262,22 @@ interface ContextBubbleProps {
   screens: WorkspaceScreen[];
   onEditContext: (next: string) => void;
   onRemoveScreen: (screenId: string) => void;
+  /** Open the brief editor (rendered inside the Composer). */
+  onEditRequest: () => void;
+  isEditing: boolean;
 }
 
 const ContextBubble = memo(function ContextBubble({
   context,
   screens,
   onRemoveScreen,
+  onEditRequest,
+  isEditing,
 }: ContextBubbleProps) {
   const isEmpty = !context.trim() && screens.length === 0;
   return (
     <div className="flex flex-col items-start gap-[var(--space-1)]">
-      <div className="max-w-[92%] rounded-[var(--radius-lg)] bg-[color-mix(in_oklab,_var(--color-light-violet)_45%,_var(--site-surface))] px-[var(--space-3)] py-[var(--space-3)] text-sm leading-relaxed text-[var(--site-fg)]">
+      <div className="max-w-[94%] rounded-[14px] bg-[color-mix(in_oklab,_var(--color-light-violet)_55%,_var(--site-surface))] px-[var(--space-3)] py-[var(--space-3)] text-[13px] leading-[1.55] text-[var(--site-fg)]">
         {isEmpty ? (
           <p className="italic text-[var(--site-fg-muted)]">
             No project brief yet — use the pencil below to add one.
@@ -245,9 +302,21 @@ const ContextBubble = memo(function ContextBubble({
           </>
         )}
       </div>
-      <span className="px-[var(--space-1)] text-[10px] uppercase tracking-widest text-[var(--site-fg-muted)]">
-        Brief
-      </span>
+      <div className="flex items-center gap-[var(--space-2)] px-[var(--space-1)]">
+        <span className="text-[10px] uppercase tracking-widest text-[var(--site-fg-muted)]">
+          Brief
+        </span>
+        <button
+          type="button"
+          onClick={onEditRequest}
+          aria-label="Edit this brief"
+          aria-pressed={isEditing}
+          className="inline-flex items-center gap-[var(--space-1)] rounded-[var(--radius-pill)] px-[var(--space-2)] py-[2px] text-[10px] uppercase tracking-widest text-[var(--color-action-primary)] transition-colors hover:bg-[var(--site-bg-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-action-primary)] aria-pressed:bg-[var(--site-bg-muted)]"
+        >
+          <Pencil size={11} strokeWidth={1.75} aria-hidden="true" />
+          Edit this
+        </button>
+      </div>
     </div>
   );
 });
@@ -263,7 +332,7 @@ const ScreenThumbnail = memo(function ScreenThumbnail({
   onRemove,
 }: ScreenThumbnailProps) {
   return (
-    <div className="group relative h-[68px] w-[52px] overflow-hidden rounded-[var(--radius-sm)] border border-[var(--site-border)] bg-[var(--site-surface)]">
+    <div className="group relative h-32 w-24 overflow-hidden rounded-[var(--radius-md)] border border-[var(--site-border)] bg-[var(--site-bg-muted)] shadow-[var(--shadow-sm)]">
       {screen.dataUrl ? (
         <img
           src={screen.dataUrl}
@@ -273,11 +342,12 @@ const ScreenThumbnail = memo(function ScreenThumbnail({
         />
       ) : (
         <span
-          className="flex h-full w-full items-center justify-center text-[var(--site-fg-muted)]"
+          className="flex h-full w-full flex-col items-center justify-center gap-[var(--space-1)] px-[var(--space-1)] text-center text-[10px] text-[var(--site-fg-muted)]"
           title={screen.name}
         >
-          <ImageOff size={16} strokeWidth={1.5} aria-hidden="true" />
-          <VisuallyHidden>{screen.name}</VisuallyHidden>
+          <ImageOff size={20} strokeWidth={1.5} aria-hidden="true" />
+          <span className="line-clamp-2 break-all">{screen.name}</span>
+          <VisuallyHidden>Preview unavailable after reload</VisuallyHidden>
         </span>
       )}
       <button
@@ -306,11 +376,7 @@ const ChatBubble = memo(function ChatBubble({ message }: { message: ChatMessage 
     >
       <div
         className={[
-          "max-w-[85%] rounded-[var(--radius-lg)] px-[var(--space-3)] py-[var(--space-2)] text-sm leading-relaxed text-[var(--site-fg)]",
-          /* Reference style:
-           *   user (you)    → light-violet outline, transparent fill
-           *   assistant     → light-violet solid fill, no border
-           */
+          "max-w-[88%] rounded-[14px] px-[var(--space-3)] py-[var(--space-2_5,var(--space-2))] text-[13px] leading-[1.55] text-[var(--site-fg)]",
           isUser
             ? "border border-[color-mix(in_oklab,_var(--color-light-violet)_70%,_transparent)] bg-transparent"
             : "bg-[color-mix(in_oklab,_var(--color-light-violet)_55%,_var(--site-surface))]",
@@ -329,8 +395,6 @@ ChatBubble.displayName = "ChatBubble";
 /* ─── Composer ────────────────────────────────────────────────────── */
 
 interface ComposerProps {
-  context: string;
-  onEditContext: (next: string) => void;
   onAttach: (files: File[]) => void;
   onSubmit: (text: string) => void;
   isResimulating: boolean;
@@ -338,22 +402,13 @@ interface ComposerProps {
 }
 
 const Composer = memo(function Composer({
-  context,
-  onEditContext,
   onAttach,
   onSubmit,
   isResimulating,
   isDirty,
 }: ComposerProps) {
   const [draft, setDraft] = useState("");
-  const [editingContext, setEditingContext] = useState(false);
-  const [contextDraft, setContextDraft] = useState(context);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  // Keep the editor draft in sync if context changes externally while closed.
-  useEffect(() => {
-    if (!editingContext) setContextDraft(context);
-  }, [context, editingContext]);
 
   const trimmed = draft.trim();
   const canSubmit = !isResimulating && (trimmed.length > 0 || isDirty);
@@ -376,124 +431,133 @@ const Composer = memo(function Composer({
     (e: ChangeEvent<HTMLInputElement>) => {
       const files = Array.from(e.target.files ?? []);
       onAttach(files);
-      // Reset so the same file can be re-selected later.
       e.target.value = "";
     },
     [onAttach]
   );
 
-  const handleSaveContext = useCallback(() => {
-    onEditContext(contextDraft);
-    setEditingContext(false);
-  }, [contextDraft, onEditContext]);
-
-  const handleCancelEdit = useCallback(() => {
-    setContextDraft(context);
-    setEditingContext(false);
-  }, [context]);
-
   return (
-    <div className="shrink-0 border-t border-[var(--site-border)] bg-[var(--site-surface)] px-[var(--space-4)] pb-[var(--space-3)] pt-[var(--space-3)]">
-      <h3 className="mb-[var(--space-2)] text-xs font-medium uppercase tracking-widest text-[var(--site-fg-muted)]">
-        Make changes
-      </h3>
-
-      {editingContext ? (
-        <div className="mb-[var(--space-3)] rounded-[var(--radius-md)] border border-[var(--site-border)] bg-[var(--site-bg-muted)] p-[var(--space-3)]">
-          <label
-            htmlFor="primary-context-editor"
-            className="mb-[var(--space-2)] block text-xs font-medium text-[var(--site-fg)]"
-          >
-            Edit primary context
-          </label>
-          <Textarea
-            id="primary-context-editor"
-            value={contextDraft}
-            onChange={(e) => setContextDraft(e.target.value)}
-            rows={4}
-            resize="vertical"
-            placeholder="Describe the flow, the user, the goal…"
-            autoFocus
-          />
-          <div className="mt-[var(--space-2)] flex items-center justify-end gap-[var(--space-2)]">
-            <button
-              type="button"
-              onClick={handleCancelEdit}
-              className="rounded-[var(--radius-md)] px-[var(--space-3)] py-[var(--space-1)] text-xs font-medium text-[var(--site-fg-muted)] transition-colors hover:bg-[var(--site-surface)] hover:text-[var(--site-fg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-action-primary)]"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleSaveContext}
-              className="rounded-[var(--radius-md)] bg-[var(--color-action-primary)] px-[var(--space-3)] py-[var(--space-1)] text-xs font-medium text-white transition-colors hover:bg-[var(--color-action-primary-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-action-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--site-surface)]"
-            >
-              Save
-            </button>
-          </div>
-        </div>
-      ) : null}
-
-      <form onSubmit={handleSubmit} className="flex flex-col gap-[var(--space-2)]">
+    <div className="shrink-0 bg-[var(--site-surface)] px-[var(--space-4)] pb-[var(--space-4)] pt-[var(--space-3)]">
+      <form
+        onSubmit={handleSubmit}
+        className="flex items-center gap-[var(--space-2)] rounded-[var(--radius-pill)] border border-[var(--site-border)] bg-[var(--site-surface)] py-[5px] ps-[var(--space-3)] pe-[5px] transition-colors focus-within:border-[color-mix(in_oklab,_var(--color-action-primary)_55%,_var(--site-border))]"
+      >
         <label htmlFor="workspace-make-changes" className="sr-only">
           Describe a change
         </label>
-        <Input
-          id="workspace-make-changes"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder="Tweak the brief, ask a what-if…"
-          autoComplete="off"
+
+        <button
+          type="button"
+          onClick={handleAttachClick}
+          aria-label="Attach screens"
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-[var(--radius-full)] text-[var(--site-fg-muted)] transition-colors hover:bg-[var(--site-bg-muted)] hover:text-[var(--site-fg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-action-primary)]"
+        >
+          <Paperclip size={15} strokeWidth={1.75} />
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          onChange={handleFileChange}
+          className="sr-only"
+          aria-hidden="true"
+          tabIndex={-1}
         />
 
-        <div className="flex items-center justify-between gap-[var(--space-2)]">
-          <div className="flex items-center gap-[var(--space-1)]">
-            <button
-              type="button"
-              onClick={() => setEditingContext((v) => !v)}
-              aria-label="Edit primary context"
-              aria-pressed={editingContext}
-              className="grid h-8 w-8 place-items-center rounded-[var(--radius-md)] text-[var(--site-fg-muted)] transition-colors hover:bg-[var(--site-bg-muted)] hover:text-[var(--site-fg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-action-primary)] aria-pressed:bg-[var(--site-bg-muted)] aria-pressed:text-[var(--site-fg)]"
-            >
-              <Pencil size={14} strokeWidth={1.75} />
-            </button>
-            <button
-              type="button"
-              onClick={handleAttachClick}
-              aria-label="Attach screens"
-              className="grid h-8 w-8 place-items-center rounded-[var(--radius-md)] text-[var(--site-fg-muted)] transition-colors hover:bg-[var(--site-bg-muted)] hover:text-[var(--site-fg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-action-primary)]"
-            >
-              <Paperclip size={14} strokeWidth={1.75} />
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              multiple
-              onChange={handleFileChange}
-              className="sr-only"
-              aria-hidden="true"
-              tabIndex={-1}
-            />
-          </div>
+        <input
+          id="workspace-make-changes"
+          type="text"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          placeholder="Make changes…"
+          autoComplete="off"
+          className="min-w-0 flex-1 border-0 bg-transparent text-[13px] leading-none text-[var(--site-fg)] placeholder:text-[var(--site-fg-muted)] focus:outline-none focus:ring-0"
+        />
 
-          <button
-            type="submit"
-            disabled={!canSubmit}
-            aria-busy={isResimulating}
-            className="inline-flex shrink-0 items-center gap-[var(--space-2)] rounded-[var(--gn-btn-radius)] bg-[var(--color-action-primary)] px-[var(--space-3)] py-[var(--space-2)] text-sm font-medium text-white transition-colors hover:bg-[var(--color-action-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-action-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--site-surface)]"
-          >
-            <Sparkles
-              size={14}
-              strokeWidth={1.75}
-              aria-hidden="true"
-              className={isResimulating ? "animate-pulse" : ""}
-            />
-            {isResimulating ? "Simulating…" : "Re-simulate"}
-          </button>
-        </div>
+        <button
+          type="submit"
+          disabled={!canSubmit}
+          aria-busy={isResimulating}
+          aria-label={isResimulating ? "Simulating" : "Re-simulate"}
+          className="gn-btn-gradient grid h-8 w-8 shrink-0 place-items-center rounded-[var(--radius-full)] text-white disabled:cursor-not-allowed"
+        >
+          <ArrowUp
+            size={15}
+            strokeWidth={2.25}
+            aria-hidden="true"
+            className={isResimulating ? "animate-pulse" : ""}
+          />
+        </button>
       </form>
     </div>
   );
 });
 Composer.displayName = "Composer";
+
+/* ─── Edit-brief modal ────────────────────────────────────────────── */
+
+interface EditBriefModalProps {
+  isOpen: boolean;
+  initial: string;
+  onClose: () => void;
+  onSave: (next: string) => void;
+}
+
+function EditBriefModal({
+  isOpen,
+  initial,
+  onClose,
+  onSave,
+}: EditBriefModalProps) {
+  const [draft, setDraft] = useState(initial);
+
+  useEffect(() => {
+    if (isOpen) setDraft(initial);
+  }, [isOpen, initial]);
+
+  const isDirty = draft !== initial;
+
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} size="md" title="Edit brief">
+      <Modal.Body>
+        <div className="flex flex-col gap-[var(--space-2)] p-[var(--space-2)]">
+          <label
+            htmlFor="brief-editor-textarea"
+            className="text-xs font-medium uppercase tracking-widest text-[var(--site-fg-muted)]"
+          >
+            Project brief
+          </label>
+          <Textarea
+            id="brief-editor-textarea"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            rows={8}
+            resize="vertical"
+            placeholder="Describe the flow, the user, the goal…"
+            autoFocus
+          />
+        </div>
+      </Modal.Body>
+      <Modal.Footer>
+        <div className="flex w-full items-center justify-end gap-[var(--space-2)]">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-[var(--radius-pill)] border border-[var(--site-border)] bg-[var(--site-surface)] px-[var(--space-4)] py-[var(--space-2)] text-sm font-medium text-[var(--site-fg)] transition-colors hover:bg-[var(--site-bg-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-action-primary)]"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={!isDirty}
+            onClick={() => onSave(draft)}
+            className="gn-btn-gradient inline-flex items-center gap-[var(--space-2)] rounded-[var(--radius-pill-cta,var(--radius-pill))] px-[var(--space-4)] py-[var(--space-2)] text-[13px] font-semibold leading-none disabled:cursor-not-allowed"
+          >
+            Save brief
+          </button>
+        </div>
+      </Modal.Footer>
+    </Modal>
+  );
+}

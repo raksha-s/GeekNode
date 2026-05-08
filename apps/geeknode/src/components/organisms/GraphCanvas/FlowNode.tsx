@@ -41,8 +41,8 @@ export const FlowNode = memo(function FlowNode({ data, selected }: NodeProps<Flo
       className={[
         "relative flex items-center gap-[var(--space-3)]",
         "min-w-[var(--node-card-min-w)] max-w-[var(--node-card-max-w)]",
-        "rounded-[var(--radius-md)] bg-[var(--site-surface)]",
-        "px-[var(--space-4)] py-[var(--space-3)]",
+        "rounded-[var(--radius-lg)] bg-[var(--site-surface)]",
+        "px-[var(--space-4)] py-[var(--space-4)]",
         "border border-[var(--site-border)] shadow-[var(--shadow-sm)]",
         "transition-shadow hover:shadow-[var(--shadow-md)]",
         "focus:outline-none focus-visible:shadow-[0_0_0_2px_var(--color-action-primary)]",
@@ -59,13 +59,13 @@ export const FlowNode = memo(function FlowNode({ data, selected }: NodeProps<Flo
       />
       <span
         aria-hidden="true"
-        className="grid h-7 w-7 place-items-center rounded-[var(--radius-full)]"
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-[var(--radius-md)]"
         style={{
           backgroundColor: `color-mix(in oklab, ${meta.token} 14%, transparent)`,
           color: meta.token,
         }}
       >
-        <Icon size={16} strokeWidth={2} />
+        <Icon size={18} strokeWidth={2} />
       </span>
       <div className="flex min-w-0 flex-col">
         <span className="truncate text-sm font-medium text-[var(--site-fg)]">{data.label}</span>

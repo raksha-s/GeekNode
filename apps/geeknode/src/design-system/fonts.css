@@ -1,17 +1,10 @@
 /* Font loading for GeekNode.
  *
- * Fonts are loaded via <link rel="stylesheet"> in apps/geeknode/index.html
- * (with preconnect) — this gives us better first-paint performance than a
- * CSS @import and avoids the "all @imports must precede other rules" warning.
+ * Fonts are loaded via <link rel="stylesheet"> in apps/geeknode/index.html.
  *
- * Families in use:
- *   --font-family-display  → Playfair Display (hero / H1, italic accents)
- *   --font-family-sans     → Clash Grotesk    (UI default)
- *   --font-family-body     → Clash Grotesk    (body copy)
- *   --font-family-mono     → JetBrains Mono   (code, tabular)
- *
- * Clash Grotesk is loaded from Fontshare
- * (https://www.fontshare.com/fonts/clash-grotesk), weights 400/500/600/700.
+ * Families in use (Feedback Phase 2 — design.md alignment):
+ *   --font-family-sans / display / body / numeric / description → Inter
+ *   --font-family-mono → Roboto Mono (badges, dates, tabular)
  */
 
 .font-display {

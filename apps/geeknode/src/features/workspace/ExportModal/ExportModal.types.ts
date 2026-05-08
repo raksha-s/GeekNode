@@ -1,6 +1,6 @@
 import type { ProjectSimulation } from "@/stores/simulation";
 
-export type ExportFormat = "txt" | "json" | "pdf";
+export type ExportFormat = "md" | "json" | "pdf";
 
 export interface ExportModalProps {
   /** Whether the modal is visible. */
@@ -15,6 +15,8 @@ export interface ExportModalProps {
   sim: ProjectSimulation;
   /** Total simulated users from project config. */
   totalUsers: number;
-  /** Optional brief context — surfaced in TXT and JSON meta. */
+  /** Optional brief context — surfaced in Markdown and JSON meta. */
   briefContext?: string;
+  /** Optional list of user-supplied refinement messages, oldest first. */
+  refinements?: string[];
 }

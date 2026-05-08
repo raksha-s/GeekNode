@@ -1,7 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Check, X, Search } from "lucide-react";
-import { RadioGroup } from "@/components/atoms/RadioGroup/RadioGroup";
 import { Slider } from "@/components/atoms/Slider/Slider";
 import { Textarea } from "@/components/atoms/Textarea/Textarea";
 import { Input } from "@/components/atoms/Input/Input";
@@ -22,12 +21,6 @@ const DEVICE_OPTIONS = [
   { value: "mobile", label: "Mobile" },
   { value: "tablet", label: "Tablet" },
   { value: "desktop", label: "Desktop" },
-];
-
-const TRAFFIC_OPTIONS = [
-  { value: "organic", label: "Organic" },
-  { value: "paid", label: "Paid" },
-  { value: "mixed", label: "Mixed" },
 ];
 
 const CHIP_BASE = [
@@ -140,7 +133,7 @@ export const ConfigStep = memo(function ConfigStep() {
         title: "Advanced options",
         content: (
           <div className="flex flex-col gap-[var(--space-6)]">
-            <div className="flex flex-col gap-[var(--space-2)]">
+            <div className="flex flex-col gap-[var(--space-1)]">
               <label htmlFor="wizard-entry" className={SECTION_LABEL}>
                 Entry context
               </label>
@@ -149,58 +142,43 @@ export const ConfigStep = memo(function ConfigStep() {
                 id="wizard-entry"
                 value={config.entryContext}
                 onChange={(e) => setConfig({ entryContext: e.target.value as EntryContext })}
-                className="w-full rounded-[var(--radius-md)] border border-[var(--site-border)] bg-[var(--site-surface)] px-[var(--space-3)] py-[var(--space-2)] text-[var(--text-sm)] text-[var(--site-fg)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-action-primary)]"
+                className="mt-[var(--space-2)] w-full rounded-[var(--radius-md)] border border-[var(--site-border)] bg-[var(--site-surface)] px-[var(--space-3)] py-[var(--space-2)] text-[var(--text-sm)] text-[var(--site-fg)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-action-primary)]"
               >
                 {ENTRY_CONTEXT_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
-                    {opt.label}
+                    {opt.label} — {opt.description}
                   </option>
                 ))}
               </select>
             </div>
 
             <div className="flex flex-col gap-[var(--space-2)]">
+              <label htmlFor="wizard-starting-point" className={SECTION_LABEL}>
+                Starting point
+              </label>
+              <p className={HINT_TEXT}>
+                Describe in words where the user is at the very start of the flow.
+              </p>
+              <Input
+                id="wizard-starting-point"
+                type="text"
+                placeholder="e.g. User signing in, logged-in user on home, first-time visitor"
+                value={config.startingPoint ?? ""}
+                onChange={(e) => setConfig({ startingPoint: e.target.value })}
+              />
+            </div>
+
+            <div className="flex flex-col gap-[var(--space-2)]">
               <label htmlFor="wizard-intent" className={SECTION_LABEL}>
-                Primary intent
+                Success criteria
               </label>
               <Textarea
                 id="wizard-intent"
                 rows={3}
-                placeholder="What are users mostly trying to accomplish? e.g. Complete a checkout, find a product, sign up…"
+                placeholder="What are users trying to accomplish? Eg. complete a checkout, find a product etc."
                 value={config.intent ?? ""}
                 onChange={(e) => setConfig({ intent: e.target.value })}
               />
-            </div>
-
-            <div className="flex flex-col gap-[var(--space-3)]">
-              <span className={SECTION_LABEL}>Traffic mix</span>
-              <div
-                role="radiogroup"
-                aria-label="Traffic mix"
-                className="flex flex-wrap gap-x-[var(--space-8)] gap-y-[var(--space-2)]"
-              >
-                {TRAFFIC_OPTIONS.map((opt) => {
-                  const selected = (config.trafficMix ?? "mixed") === opt.value;
-                  return (
-                    <label
-                      key={opt.value}
-                      className="inline-flex cursor-pointer items-center gap-[var(--space-2)] text-[var(--text-sm)] text-[var(--site-fg)]"
-                    >
-                      <input
-                        type="radio"
-                        name="traffic-mix"
-                        value={opt.value}
-                        checked={selected}
-                        onChange={() =>
-                          setConfig({ trafficMix: opt.value as "organic" | "paid" | "mixed" })
-                        }
-                        className="h-4 w-4 cursor-pointer accent-[var(--color-action-primary)]"
-                      />
-                      {opt.label}
-                    </label>
-                  );
-                })}
-              </div>
             </div>
 
             <div className="flex items-center justify-between gap-[var(--space-3)]">
@@ -220,7 +198,13 @@ export const ConfigStep = memo(function ConfigStep() {
         ),
       },
     ],
-    [config.intent, config.trafficMix, config.accessibilityAware, config.entryContext, setConfig]
+    [
+      config.intent,
+      config.accessibilityAware,
+      config.entryContext,
+      config.startingPoint,
+      setConfig,
+    ]
   );
 
   const onNext = useCallback(() => navigate({ to: "/new/running" }), [navigate]);
@@ -237,7 +221,7 @@ export const ConfigStep = memo(function ConfigStep() {
       <div className="flex flex-col gap-[var(--space-8)] rounded-[var(--radius-lg)] border border-[var(--site-border)] bg-[var(--site-surface)] p-[var(--space-8)] shadow-[var(--shadow-md)] md:p-[var(--space-10)]">
         <div className="flex flex-col gap-[var(--space-1)]">
           <h1 className="font-display text-[2rem] leading-[1.15] tracking-tight text-[var(--site-fg)] md:text-[2.25rem]">
-            Custom Settings
+            Customization
           </h1>
         </div>
 

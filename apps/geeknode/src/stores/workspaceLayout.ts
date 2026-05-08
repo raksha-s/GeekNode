@@ -12,7 +12,7 @@ export interface WorkspaceLayoutState {
   setSizes: (sizes: number[]) => void;
 }
 
-const DEFAULTS = { leftSize: 22, centerSize: 56, rightSize: 22 };
+const DEFAULTS = { leftSize: 20, centerSize: 60, rightSize: 20 };
 
 export const useWorkspaceLayoutStore = create<WorkspaceLayoutState>()(
   persist(

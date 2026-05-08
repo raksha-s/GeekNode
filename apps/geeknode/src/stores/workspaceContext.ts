@@ -35,6 +35,12 @@ export interface ChatMessage {
   content: string;
   /** ISO timestamp. */
   createdAt: string;
+  /**
+   * Simulation duration in milliseconds, stamped on the user message that
+   * triggered the re-simulate when /api/simulate resolves. Drives the
+   * "Simulation Done in Xs ✓" chip rendered below the bubble.
+   */
+  simulationMs?: number;
 }
 
 export interface ProjectContext {
@@ -48,6 +54,12 @@ export interface ProjectContext {
    * in `buildInsights.ts` when this is missing.
    */
   scenarioDefinitions?: Record<ScenarioTag, string>;
+  /**
+   * Simulation duration in milliseconds for the most recent re-simulate
+   * that wasn't tied to a specific chat message (initial wizard run,
+   * context edit, config edit). Drives the chip below the brief bubble.
+   */
+  lastSimulationMs?: number;
 }
 
 interface WorkspaceContextState {
@@ -69,6 +81,14 @@ interface WorkspaceContextState {
   setScenarioDefinitions: (
     projectId: string,
     defs: Record<ScenarioTag, string>
+  ) => void;
+  /** Stamp the timing chip below the brief bubble. */
+  setLastSimulationMs: (projectId: string, ms: number) => void;
+  /** Stamp the timing chip below a specific user message. */
+  setMessageSimulationMs: (
+    projectId: string,
+    messageId: string,
+    ms: number
   ) => void;
   remove: (projectId: string) => void;
 }
@@ -157,6 +177,21 @@ export const useWorkspaceContextStore = create<WorkspaceContextState>()(
           entry.scenarioDefinitions = defs;
         }),
 
+      setLastSimulationMs: (projectId, ms) =>
+        set((s) => {
+          const entry = s.byProject[projectId];
+          if (!entry) return;
+          entry.lastSimulationMs = ms;
+        }),
+
+      setMessageSimulationMs: (projectId, messageId, ms) =>
+        set((s) => {
+          const entry = s.byProject[projectId];
+          if (!entry) return;
+          const msg = entry.messages.find((m) => m.id === messageId);
+          if (msg) msg.simulationMs = ms;
+        }),
+
       remove: (projectId) =>
         set((s) => {
           delete s.byProject[projectId];
@@ -177,6 +212,7 @@ export const useWorkspaceContextStore = create<WorkspaceContextState>()(
                 screens: e.screens.map((sc) => ({ id: sc.id, name: sc.name })),
                 messages: e.messages,
                 scenarioDefinitions: e.scenarioDefinitions,
+                lastSimulationMs: e.lastSimulationMs,
               },
             ];
           })

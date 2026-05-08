@@ -1,7 +1,8 @@
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
-import { useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, ChevronLeft, Download, Settings2 } from "lucide-react";
+import { ChevronLeft, Download, HelpCircle, Plus, Settings2 } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ThemeToggle } from "@/components/atoms/ThemeToggle/ThemeToggle";
 import { AnimatePresence, motion } from "framer-motion";
 import { Toast } from "@geeklego/ui";
 import { GraphCanvas } from "@/components/organisms/GraphCanvas/GraphCanvas";
@@ -11,17 +12,18 @@ import type { ScenarioTag } from "@api/_shared/types";
 import type { ScenarioGraph } from "@/stores/simulation";
 import { useProjectsStore } from "@/stores/projects";
 import { useWorkspaceLayoutStore } from "@/stores/workspaceLayout";
-import { useSimulationStore } from "@/stores/simulation";
+import { useSimulationStore, type SimulationCumulative } from "@/stores/simulation";
 import { useWorkspaceContextStore } from "@/stores/workspaceContext";
 import {
   DEFAULT_PROJECT_CONFIG,
   useProjectConfigStore,
 } from "@/stores/projectConfig";
-import { ScenarioStats } from "./ScenarioStats";
+import { NodeLegend } from "./NodeLegend";
 import { LeftPanel } from "./LeftPanel";
 import { RightPanel } from "./RightPanel";
 import { buildScenarios } from "./buildScenarios";
 import { attachUserCounts } from "./attachUserCounts";
+import { layoutScenarioGraph } from "./layoutGraph";
 import { normaliseScenarios } from "./normaliseScenarios";
 import { ExportModal } from "./ExportModal/ExportModal";
 import { simulateProject } from "@/lib/api/client";
@@ -42,18 +44,53 @@ function buildSeedScenarios(totalUsers: number) {
     edges: baseMockData.edges as FlowEdge[],
   };
   const scenarios = buildScenarios(base);
-  // Stamp per-node user counts. Positions on the seed are hand-tuned, so
-  // skip Dagre here and only run attachUserCounts.
+  // Hand-tuned seed positions can crowd against each other on dense scenarios,
+  // so always run Dagre alongside attachUserCounts. This guarantees no
+  // overlapping cards/edges out of the gate.
   const tags: ScenarioTag[] = ["best", "expected", "worst", "new"];
   const out = {} as Record<ScenarioTag, ScenarioGraph>;
   for (const tag of tags) {
     const g = scenarios[tag];
+    const withCounts = attachUserCounts(g.nodes, g.edges, totalUsers);
     out[tag] = {
-      nodes: attachUserCounts(g.nodes, g.edges, totalUsers),
+      nodes: layoutScenarioGraph(withCounts, g.edges),
       edges: g.edges,
     };
   }
   return out;
+}
+
+/** Compact prior-run digest fed back into /api/simulate so re-simulations
+ *  evolve from the previous run instead of regenerating cold. */
+function buildPriorRunSummary(
+  cumulative: SimulationCumulative | undefined
+): string | undefined {
+  if (!cumulative) return undefined;
+  const tags: ScenarioTag[] = ["best", "expected", "worst", "new"];
+  const lines: string[] = [
+    `Prior successRate: ${Math.round(cumulative.successRate)}%`,
+  ];
+  const friction = tags
+    .flatMap((t) => cumulative.perScenario[t]?.topFriction.slice(0, 2) ?? [])
+    .filter(Boolean);
+  const dropoff = tags
+    .flatMap((t) => cumulative.perScenario[t]?.topDropoff.slice(0, 2) ?? [])
+    .filter(Boolean);
+  if (friction.length) {
+    lines.push(`Prior top friction: ${Array.from(new Set(friction)).slice(0, 5).join("; ")}`);
+  }
+  if (dropoff.length) {
+    lines.push(`Prior top dropoff: ${Array.from(new Set(dropoff)).slice(0, 5).join("; ")}`);
+  }
+  if (cumulative.recommendations.length) {
+    lines.push(
+      `Prior recommendations:\n${cumulative.recommendations
+        .slice(0, 5)
+        .map((r, i) => `${i + 1}. ${r}`)
+        .join("\n")}`
+    );
+  }
+  return lines.join("\n");
 }
 
 /**
@@ -77,7 +114,6 @@ function buildSeedScenarios(totalUsers: number) {
 export const ProjectWorkspace = memo(function ProjectWorkspace({
   projectId,
 }: ProjectWorkspaceProps) {
-  const navigate = useNavigate();
   const project = useProjectsStore((s) => s.projects[projectId]);
   const layout = useWorkspaceLayoutStore();
   const setSizes = useWorkspaceLayoutStore((s) => s.setSizes);
@@ -105,10 +141,13 @@ export const ProjectWorkspace = memo(function ProjectWorkspace({
     ensureProject(projectId, buildSeedScenarios(totalUsers));
   }, [projectId, sim, ensureProject, totalUsers]);
 
-  /* ─── Retro-stamp user counts on projects created before the pill ─
-   * Existing localStorage projects predate `data.users`. Run the
-   * enrichment once on mount when any scenario lacks counts so users
-   * see populated pills without forcing a re-simulate. */
+  /* ─── Retro-stamp user counts + relayout on legacy projects ────────
+   * Existing localStorage projects predate `data.users` and may also have
+   * hand-tuned positions that overlap on dense scenarios. Run the
+   * enrichment once on mount whenever a scenario lacks counts so users see
+   * populated pills (and a non-overlapping layout) without forcing a
+   * re-simulate. Idempotent — bails out if every scenario is already
+   * stamped. */
   useEffect(() => {
     if (!sim) return;
     const tags: ScenarioTag[] = ["best", "expected", "worst", "new"];
@@ -122,13 +161,56 @@ export const ProjectWorkspace = memo(function ProjectWorkspace({
       const g = sim.scenarios[tag];
       if (!g || g.nodes.length === 0) continue;
       if (g.nodes[0]?.data.users !== undefined) continue;
+      const withCounts = attachUserCounts(g.nodes, g.edges, totalUsers);
       next[tag] = {
-        nodes: attachUserCounts(g.nodes, g.edges, totalUsers),
+        nodes: layoutScenarioGraph(withCounts, g.edges),
         edges: g.edges,
       };
     }
     if (Object.keys(next).length > 0) replaceScenarios(projectId, next);
   }, [projectId, sim, totalUsers, replaceScenarios]);
+
+  /* ─── One-time layout migration ────────────────────────────────────
+   * Older persisted scenarios were laid out with tighter ranksep/nodesep
+   * (or hand-tuned coordinates) and can overlap on dense graphs. Detect
+   * any axis-aligned bounding-box overlap once per session and re-run
+   * Dagre with the current spacing. Idempotent: bails out if no overlap
+   * exists, so re-runs after a fresh re-simulate are no-ops. */
+  useEffect(() => {
+    if (!sim) return;
+    const tags: ScenarioTag[] = ["best", "expected", "worst", "new"];
+    const NODE_W = 340;
+    const NODE_H = 96;
+    const overlaps = (g: ScenarioGraph): boolean => {
+      const ns = g.nodes;
+      for (let i = 0; i < ns.length; i += 1) {
+        const a = ns[i].position;
+        for (let j = i + 1; j < ns.length; j += 1) {
+          const b = ns[j].position;
+          if (
+            !(a.x + NODE_W <= b.x ||
+              b.x + NODE_W <= a.x ||
+              a.y + NODE_H <= b.y ||
+              b.y + NODE_H <= a.y)
+          ) {
+            return true;
+          }
+        }
+      }
+      return false;
+    };
+    const next: Partial<Record<ScenarioTag, ScenarioGraph>> = {};
+    for (const tag of tags) {
+      const g = sim.scenarios[tag];
+      if (!g || g.nodes.length === 0) continue;
+      if (!overlaps(g)) continue;
+      next[tag] = {
+        nodes: layoutScenarioGraph(g.nodes, g.edges),
+        edges: g.edges,
+      };
+    }
+    if (Object.keys(next).length > 0) replaceScenarios(projectId, next);
+  }, [projectId, sim, replaceScenarios]);
 
   /* ─── Seed workspace context for projects created before 7d ────── */
   useEffect(() => {
@@ -158,46 +240,73 @@ export const ProjectWorkspace = memo(function ProjectWorkspace({
     (sizes: number[]) => setSizes(sizes),
     [setSizes]
   );
-  const onBack = useCallback(() => navigate({ to: "/" }), [navigate]);
 
-  const onResimulate = useCallback(() => {
-    if (isResimulating) return;
-    setIsResimulating(true);
+  const setLastSimulationMs = useWorkspaceContextStore((s) => s.setLastSimulationMs);
+  const setMessageSimulationMs = useWorkspaceContextStore((s) => s.setMessageSimulationMs);
 
-    const brief = ctxEntry?.context?.trim() ?? "";
-    const refinements = (ctxEntry?.messages ?? [])
-      .filter((m) => m.role === "user")
-      .map((m) => m.content);
+  const onResimulate = useCallback(
+    (targetMessageId?: string) => {
+      if (isResimulating) return;
+      setIsResimulating(true);
+      const startedAt = Date.now();
+      const stampDuration = () => {
+        const ms = Date.now() - startedAt;
+        if (targetMessageId) {
+          setMessageSimulationMs(projectId, targetMessageId, ms);
+        } else {
+          setLastSimulationMs(projectId, ms);
+        }
+      };
 
-    // Without a brief there's nothing to simulate — keep the local stub
-    // path so the dev-only ⌥+D dirty toggle still has a "fresh" outcome.
-    if (!brief) {
-      window.setTimeout(() => {
-        resimulate(projectId);
-        setIsResimulating(false);
-        setResimToast("success");
-      }, RESIM_DURATION_MS);
-      return;
-    }
+      const brief = ctxEntry?.context?.trim() ?? "";
+      const refinements = (ctxEntry?.messages ?? [])
+        .filter((m) => m.role === "user")
+        .map((m) => m.content);
 
-    simulateProject({ projectId, brief, refinements, totalUsers })
-      .then((res) => {
-        resimulate(projectId, normaliseScenarios(res.scenarios, totalUsers), {
-          successRate: res.successRate,
-          distribution: res.distribution,
-          summary: res.summary,
-          perScenario: res.insights.perScenario,
-          recommendations: res.insights.recommendations,
+      // Without a brief there's nothing to simulate — keep the local stub
+      // path so the dev-only ⌥+D dirty toggle still has a "fresh" outcome.
+      if (!brief) {
+        window.setTimeout(() => {
+          resimulate(projectId);
+          stampDuration();
+          setIsResimulating(false);
+          setResimToast("success");
+        }, RESIM_DURATION_MS);
+        return;
+      }
+
+      const priorRunSummary = buildPriorRunSummary(sim?.cumulative);
+
+      simulateProject({ projectId, brief, refinements, totalUsers, priorRunSummary })
+        .then((res) => {
+          resimulate(projectId, normaliseScenarios(res.scenarios, totalUsers), {
+            successRate: res.successRate,
+            distribution: res.distribution,
+            summary: res.summary,
+            perScenario: res.insights.perScenario,
+            recommendations: res.insights.recommendations,
+          });
+          stampDuration();
+          setResimToast("success");
+        })
+        .catch(() => {
+          setResimToast("error");
+        })
+        .finally(() => {
+          setIsResimulating(false);
         });
-        setResimToast("success");
-      })
-      .catch(() => {
-        setResimToast("error");
-      })
-      .finally(() => {
-        setIsResimulating(false);
-      });
-  }, [isResimulating, projectId, ctxEntry, resimulate, totalUsers]);
+    },
+    [
+      isResimulating,
+      projectId,
+      ctxEntry,
+      resimulate,
+      totalUsers,
+      sim,
+      setLastSimulationMs,
+      setMessageSimulationMs,
+    ]
+  );
 
   const onExport = useCallback(() => {
     if (!sim) return;
@@ -258,40 +367,71 @@ export const ProjectWorkspace = memo(function ProjectWorkspace({
 
   return (
     <div className="flex h-svh min-h-0 flex-col bg-[var(--site-bg)]">
-      {/* ── Workspace header ─────────────────────────────────────── */}
-      <header className="gn-shadow-topbar relative z-10 flex shrink-0 items-center gap-[var(--space-4)] border-b border-[var(--site-border)] bg-[var(--site-surface)] px-[var(--space-6)] py-[var(--space-3)]">
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label="Back to dashboard"
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-[var(--radius-md)] text-[var(--site-fg-muted)] transition-colors hover:bg-[var(--site-bg-muted)] hover:text-[var(--site-fg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-action-primary)]"
+      {/* ── Workspace header — design.md Phase 3 layout ───────────── */}
+      <header className="gn-shadow-topbar relative z-10 flex h-16 shrink-0 items-center gap-[var(--space-4)] border-b border-[var(--site-border)] bg-[var(--site-surface)] px-[var(--space-6)]">
+        <Link
+          to="/"
+          aria-label="GeekNode — back to dashboard"
+          className="flex shrink-0 items-center rounded-[10px] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-action-primary)]"
         >
-          <ArrowLeft size={18} strokeWidth={1.75} />
-        </button>
+          <img
+            src="/logo.svg"
+            alt=""
+            aria-hidden="true"
+            className="h-9 w-9 rounded-[10px]"
+          />
+        </Link>
 
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span className="text-xs uppercase tracking-widest text-[var(--site-fg-muted)]">
-            Project
+        <nav
+          aria-label="Breadcrumb"
+          className="flex min-w-0 flex-1 items-center gap-[var(--space-2)]"
+        >
+          <Link
+            to="/"
+            className="text-[13px] text-[var(--site-fg-muted)] transition-colors hover:text-[var(--site-fg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-action-primary)] rounded-[var(--radius-sm)]"
+          >
+            Dashboard
+          </Link>
+          <span aria-hidden="true" className="text-[13px] text-[color-mix(in_oklab,_var(--site-fg-muted)_55%,_transparent)]">
+            /
           </span>
-          <h1 className="truncate text-lg font-medium leading-tight text-[var(--site-fg)]">
+          <h1 className="truncate text-[14px] font-medium text-[var(--site-fg)]">
             {project?.name ?? "Untitled simulation"}
           </h1>
-        </div>
+        </nav>
 
-        {/* Export CTA — primary, downloads active scenario JSON */}
-        <button
-          type="button"
-          onClick={onExport}
-          disabled={!sim}
-          className="gn-btn-gradient inline-flex shrink-0 items-center gap-[var(--space-2)] px-[var(--space-4)] py-[var(--space-2)] text-sm font-medium disabled:cursor-not-allowed"
-        >
-          <Download size={14} strokeWidth={1.75} aria-hidden="true" />
-          Export
-        </button>
+        <div className="flex shrink-0 items-center gap-[var(--space-2)]">
+          <button
+            type="button"
+            onClick={() => setHelpOpen((v) => !v)}
+            aria-label="Keyboard shortcuts"
+            className="grid h-8 w-8 place-items-center rounded-[var(--radius-full)] text-[var(--site-fg-muted)] transition-colors hover:bg-[var(--site-bg-muted)] hover:text-[var(--site-fg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-action-primary)]"
+          >
+            <HelpCircle size={16} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+          <Link
+            to="/"
+            aria-label="New project"
+            className="grid h-8 w-8 place-items-center rounded-[var(--radius-full)] text-[var(--site-fg-muted)] transition-colors hover:bg-[var(--site-bg-muted)] hover:text-[var(--site-fg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-action-primary)]"
+          >
+            <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
+          </Link>
+          <span aria-hidden="true" className="mx-[var(--space-1)] h-5 w-px bg-[var(--site-border)]" />
+          <ThemeToggle />
+          <button
+            type="button"
+            onClick={onExport}
+            disabled={!sim}
+            className="gn-btn-gradient inline-flex shrink-0 items-center gap-[var(--space-2)] rounded-[var(--radius-pill-cta,var(--radius-pill))] px-[var(--space-4)] py-[var(--space-2)] text-[13px] font-semibold leading-none disabled:cursor-not-allowed"
+          >
+            <Download size={14} strokeWidth={1.75} aria-hidden="true" />
+            Export
+          </button>
+        </div>
       </header>
 
-      {/* ── 3-panel split with floating panel cards over the canvas ── */}
-      <main className="relative flex min-h-0 flex-1 p-[var(--space-3)]">
+      {/* ── 3-panel split — left is a flush sidebar, right floats ── */}
+      <main className="relative flex min-h-0 flex-1">
         <PanelGroup
           direction="horizontal"
           onLayout={onLayoutChange}
@@ -307,7 +447,7 @@ export const ProjectWorkspace = memo(function ProjectWorkspace({
             maxSize={40}
             className="flex min-w-0 flex-col"
           >
-            <div className="gn-floating-panel flex min-h-0 flex-1 flex-col">
+            <div className="flex min-h-0 flex-1 flex-col border-e border-[var(--site-border)] bg-[var(--site-surface)] shadow-[1px_0_0_rgba(0,0,0,0.02),4px_0_12px_rgba(0,0,0,0.04)]">
               <LeftPanel
                 projectId={projectId}
                 onResimulate={onResimulate}
@@ -325,7 +465,7 @@ export const ProjectWorkspace = memo(function ProjectWorkspace({
             order={2}
             defaultSize={layout.centerSize}
             minSize={30}
-            className="flex min-w-0 flex-col"
+            className="flex min-w-0 flex-col py-[var(--space-3)]"
           >
             <div
               data-export-target="graph"
@@ -346,11 +486,7 @@ export const ProjectWorkspace = memo(function ProjectWorkspace({
                   className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-[var(--space-2)] px-[var(--space-4)] pb-[var(--space-4)]"
                 >
                   <div className="pointer-events-auto">
-                    <ScenarioStats
-                      sim={sim}
-                      totalUsers={totalUsers}
-                      active={sim.activeScenario}
-                    />
+                    <NodeLegend />
                   </div>
                 </div>
               ) : null}
@@ -368,7 +504,7 @@ export const ProjectWorkspace = memo(function ProjectWorkspace({
                 defaultSize={layout.rightSize}
                 minSize={16}
                 maxSize={40}
-                className="flex min-w-0 flex-col"
+                className="flex min-w-0 flex-col py-[var(--space-3)] pe-[var(--space-3)]"
               >
                 <div
                   data-export-target="insights"
@@ -436,6 +572,9 @@ export const ProjectWorkspace = memo(function ProjectWorkspace({
           sim={sim}
           totalUsers={totalUsers}
           briefContext={ctxEntry?.context ?? ""}
+          refinements={(ctxEntry?.messages ?? [])
+            .filter((m) => m.role === "user")
+            .map((m) => m.content)}
         />
       ) : null}
 

@@ -1,10 +1,10 @@
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Plus, FolderPlus, Pencil, Bookmark, BookmarkX, Trash2 } from "lucide-react";
-import { EmptyState } from "@geeklego/ui";
-import { CheckCircle2, X } from "lucide-react";
+import { Plus, Pencil, Pin, PinOff, Trash2 } from "lucide-react";
+import { CheckCircle2, Info, X } from "lucide-react";
 import { Button } from "@/components/atoms/Button/Button";
 import { ProjectCard } from "@/components/molecules/ProjectCard/ProjectCard";
+import { SearchBar } from "@/components/molecules/SearchBar/SearchBar";
 import { useProjectsStore } from "@/stores/projects";
 import type { Project } from "@/stores/projects";
 import { RenameProjectModal } from "./RenameProjectModal";
@@ -22,7 +22,13 @@ export const Dashboard = memo(function Dashboard() {
     () =>
       Object.values(projectsMap)
         .filter((p) => !p.deletedAt)
-        .sort((a, b) => b.lastModified.localeCompare(a.lastModified)),
+        .sort((a, b) => {
+          // Pinned projects float to the top; within each group, sort by
+          // most-recently modified. Store key is still `bookmarked` for
+          // persistence-compat — the UI calls it "Pin".
+          if (a.bookmarked !== b.bookmarked) return a.bookmarked ? -1 : 1;
+          return b.lastModified.localeCompare(a.lastModified);
+        }),
     [projectsMap]
   );
   const renameProject = useProjectsStore((s) => s.renameProject);
@@ -31,16 +37,21 @@ export const Dashboard = memo(function Dashboard() {
 
   const [renameTarget, setRenameTarget] = useState<Project | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null);
-  const [bookmarkToast, setBookmarkToast] = useState(false);
+  const [pinToast, setPinToast] = useState<"added" | "removed" | null>(null);
+  const [searchValue, setSearchValue] = useState("");
 
-  const filtered = projects;
+  const filtered = useMemo(() => {
+    const q = searchValue.trim().toLowerCase();
+    if (!q) return projects;
+    return projects.filter((p) => p.name.toLowerCase().includes(q));
+  }, [projects, searchValue]);
 
   const handleToggleBookmark = useCallback(
     (id: string) => {
       const project = projectsMap[id];
-      const willBookmark = project ? !project.bookmarked : false;
+      const willPin = project ? !project.bookmarked : false;
       toggleBookmark(id);
-      if (willBookmark) setBookmarkToast(true);
+      setPinToast(willPin ? "added" : "removed");
     },
     [projectsMap, toggleBookmark]
   );
@@ -59,28 +70,45 @@ export const Dashboard = memo(function Dashboard() {
 
   return (
     <>
-      <section className="mx-auto flex w-full max-w-[1200px] flex-col gap-[var(--space-8)]">
-        <header className="flex flex-col items-center gap-[var(--space-2)] text-center">
-          <h1 className="font-display text-[2.75rem] leading-[1.1] text-[var(--site-fg)] md:text-[3rem]">
-            Hey there,{" "}
-            <em className="font-display italic text-[var(--color-action-primary)]">
-              designer
-            </em>
+      <section className="mx-auto flex w-full max-w-[1200px] flex-col gap-[var(--space-10)] pt-[var(--space-12)]">
+        <header className="flex flex-col items-center gap-[var(--space-6)] text-center">
+          <h1 className="font-display text-[2.75rem] leading-[1.1] text-[var(--site-fg)] md:text-[3.25rem]">
+            <span className="font-normal">Hey There,</span>{" "}
+            <span className="font-medium">Designer</span>
           </h1>
+          {isEmpty ? null : (
+            <div className="w-full max-w-[560px]">
+              <SearchBar
+                placeholder="Search projects, nodes, flows…"
+                value={searchValue}
+                onValueChange={setSearchValue}
+                label="Search projects"
+                labelHidden
+              />
+            </div>
+          )}
         </header>
 
         {isEmpty ? (
-          <div className="flex min-h-[60vh] items-center justify-center text-center">
-            <EmptyState
-              title="No projects yet"
-              description="Start by simulating a flow — upload screens, set context, and see how users move through it."
-              icon={<FolderPlus size={32} strokeWidth={1.5} />}
-              action={
-                <Button variant="primary" leftIcon={<Plus size={16} />} onClick={handleCreate}>
-                  Create project
-                </Button>
-              }
-            />
+          <div className="flex items-center justify-center">
+            <article
+              className={[
+                "flex w-full max-w-[640px] flex-col items-center justify-center gap-[var(--space-4)]",
+                "rounded-[var(--radius-xl)] border border-[var(--site-border)] bg-[var(--site-surface)]",
+                "px-[var(--space-8)] py-[var(--space-10)] text-center shadow-[var(--gn-shadow-2)]",
+              ].join(" ")}
+            >
+              <p className="text-[var(--text-lg)] font-medium text-[var(--site-fg)]">
+                Let’s start simulating your project
+              </p>
+              <Button
+                variant="primary"
+                leftIcon={<Plus size={16} aria-hidden="true" />}
+                onClick={handleCreate}
+              >
+                Create project
+              </Button>
+            </article>
           </div>
         ) : (
           <div className={GRID_CLASSES}>
@@ -98,11 +126,11 @@ export const Dashboard = memo(function Dashboard() {
                     onSelect: () => setRenameTarget(p),
                   },
                   {
-                    id: "bookmark",
-                    label: p.bookmarked ? "Remove bookmark" : "Bookmark",
+                    id: "pin",
+                    label: p.bookmarked ? "Unpin" : "Pin",
                     icon: p.bookmarked
-                      ? <BookmarkX size={14} strokeWidth={1.75} aria-hidden="true" />
-                      : <Bookmark size={14} strokeWidth={1.75} aria-hidden="true" />,
+                      ? <PinOff size={14} strokeWidth={1.75} aria-hidden="true" />
+                      : <Pin size={14} strokeWidth={1.75} aria-hidden="true" />,
                     onSelect: () => handleToggleBookmark(p.id),
                   },
                   {
@@ -115,6 +143,7 @@ export const Dashboard = memo(function Dashboard() {
                 ]}
               />
             ))}
+            <CreateProjectTile onClick={handleCreate} />
           </div>
         )}
       </section>
@@ -137,26 +166,63 @@ export const Dashboard = memo(function Dashboard() {
           setDeleteTarget(null);
         }}
       />
-      {bookmarkToast ? (
-        <BookmarkToast onDismiss={() => setBookmarkToast(false)} />
+      {pinToast ? (
+        <PinToast variant={pinToast} onDismiss={() => setPinToast(null)} />
       ) : null}
     </>
   );
 });
 
-/* ─── Custom bookmark toast (matches Raksha's reference style) ──────────────
- * Soft tinted card with circular icon + dismiss X. Auto-dismisses after 3s.
- * Modeled after the success row in the reference notification stack: thin
- * tinted border, white-on-color icon avatar, two-line copy, trailing close. */
-const BookmarkToast = memo(function BookmarkToast({
+/* ─── Create-project tile ──────────────────────────────────────────────────
+ * Dashed-border CTA that lives as the trailing tile inside the project grid
+ * (Feedback Phase 2). Mirrors the visual weight of a ProjectCard so the row
+ * stays balanced. */
+const CreateProjectTile = memo(function CreateProjectTile({
+  onClick,
+}: {
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label="Create project"
+      className={[
+        "flex min-h-[260px] w-full flex-col items-center justify-center gap-[var(--space-2)]",
+        "rounded-[var(--radius-card)] border-2 border-dashed",
+        "border-[color-mix(in_oklab,var(--color-action-primary)_55%,transparent)]",
+        "bg-[color-mix(in_oklab,var(--color-action-primary)_6%,var(--site-surface))]",
+        "text-[var(--site-fg)] transition-colors",
+        "hover:bg-[color-mix(in_oklab,var(--color-action-primary)_12%,var(--site-surface))]",
+        "focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-action-primary)]",
+      ].join(" ")}
+    >
+      <Plus size={28} strokeWidth={2} aria-hidden="true" />
+      <span className="text-[var(--text-base)] font-medium">Create Project</span>
+    </button>
+  );
+});
+
+/* ─── Pin toast ────────────────────────────────────────────────────────────
+ * Two variants:
+ *   • "added"   → green-success tone (project pinned to top of dashboard)
+ *   • "removed" → neutral/info tone (no error styling — Raksha-direction)
+ * Auto-dismisses after 3s. */
+const PinToast = memo(function PinToast({
+  variant,
   onDismiss,
 }: {
+  variant: "added" | "removed";
   onDismiss: () => void;
 }) {
   useEffect(() => {
     const id = window.setTimeout(onDismiss, 3000);
     return () => window.clearTimeout(id);
   }, [onDismiss]);
+  const isAdded = variant === "added";
+  // Use site-fg-muted for the removed-tone accent so the toast reads as a
+  // neutral notice (not a destructive/error state).
+  const accent = isAdded ? "var(--node-color-success)" : "var(--site-fg-muted)";
   return (
     <div
       role="status"
@@ -165,23 +231,35 @@ const BookmarkToast = memo(function BookmarkToast({
         "fixed bottom-[var(--space-6)] end-[var(--space-6)] z-50",
         "flex w-[min(380px,calc(100vw-var(--space-8)))] items-center gap-[var(--space-3)]",
         "rounded-[var(--radius-xl)]",
-        "border border-[color-mix(in_oklab,_var(--node-color-success)_45%,_transparent)]",
-        "bg-[color-mix(in_oklab,_var(--node-color-success)_10%,_var(--site-surface))]",
         "px-[var(--space-3)] py-[var(--space-3)] shadow-[var(--gn-shadow-floating)]",
       ].join(" ")}
+      style={{
+        borderInlineStart: `1px solid color-mix(in oklab, ${accent} 45%, transparent)`,
+        borderInlineEnd: `1px solid color-mix(in oklab, ${accent} 45%, transparent)`,
+        borderBlockStart: `1px solid color-mix(in oklab, ${accent} 45%, transparent)`,
+        borderBlockEnd: `1px solid color-mix(in oklab, ${accent} 45%, transparent)`,
+        backgroundColor: `color-mix(in oklab, ${accent} 10%, var(--site-surface))`,
+      }}
     >
       <span
         aria-hidden="true"
-        className="grid h-9 w-9 shrink-0 place-items-center rounded-[var(--radius-pill)] bg-[var(--node-color-success)] text-white"
+        className="grid h-9 w-9 shrink-0 place-items-center rounded-[var(--radius-pill)] text-white"
+        style={{ backgroundColor: accent }}
       >
-        <CheckCircle2 size={18} strokeWidth={2.25} />
+        {isAdded ? (
+          <CheckCircle2 size={18} strokeWidth={2.25} />
+        ) : (
+          <Info size={18} strokeWidth={2.25} />
+        )}
       </span>
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="text-sm font-medium text-[var(--site-fg)]">
-          Added to bookmarks
+          {isAdded ? "Pinned to top" : "Removed from pinned"}
         </span>
         <span className="text-xs text-[var(--site-fg-muted)]">
-          Find it under the Bookmarked tab in the sidebar.
+          {isAdded
+            ? "This project will stay at the top of your dashboard."
+            : "This project is no longer pinned to the top."}
         </span>
       </div>
       <button

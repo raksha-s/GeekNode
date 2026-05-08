@@ -1,4 +1,13 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+} from "react";
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -11,7 +20,28 @@ import {
 } from "@xyflow/react";
 import { Sparkles } from "lucide-react";
 import { FlowNode } from "./FlowNode";
-import type { FlowEdge, FlowNode as FlowNodeT, GraphCanvasProps } from "./GraphCanvas.types";
+import type {
+  FlowEdge,
+  FlowNode as FlowNodeT,
+  FlowNodeKind,
+  GraphCanvasProps,
+} from "./GraphCanvas.types";
+
+/** Map a target-node kind to a natural-language verb so edge tooltips read
+ *  as a sentence ("hit friction at", "dropped off at", …). */
+const TARGET_VERB: Record<FlowNodeKind, string> = {
+  friction: "hit friction at",
+  dropoff: "dropped off at",
+  hesitation: "hesitated at",
+  success: "succeeded at",
+  step: "continued to",
+};
+
+function parseEdgePercent(label: unknown): number {
+  if (typeof label !== "string") return 0;
+  const m = label.match(/(\d+)/);
+  return m ? Number.parseInt(m[1]!, 10) : 0;
+}
 
 /**
  * FigDotGrid — FigJam-style dot grid that pans with the canvas but does NOT
@@ -28,8 +58,8 @@ const FigDotGrid = memo(function FigDotGrid() {
       className="pointer-events-none absolute inset-0"
       style={{
         backgroundImage:
-          "radial-gradient(circle, var(--site-border) 1.1px, transparent 1.3px)",
-        backgroundSize: "20px 20px",
+          "radial-gradient(circle, color-mix(in oklab, var(--site-fg) 14%, transparent) 0.9px, transparent 1.1px)",
+        backgroundSize: "18px 18px",
         backgroundPosition: `${tx}px ${ty}px`,
       }}
     />
@@ -92,6 +122,61 @@ export const GraphCanvas = memo(function GraphCanvas({
    * ────────────────────────────────────────────────────────────── */
   const [focusedSeq, setFocusedSeq] = useState(0);
   const wrapperRef = useRef<HTMLDivElement>(null);
+
+  /* ─── Edge tooltip ────────────────────────────────────────────────
+   * Click an edge or its NN% pill → render a small tooltip near the
+   * cursor with a natural-language summary like:
+   *   "250 users (50%) hit friction at preference form."
+   * Dismisses on Escape, on next click anywhere, or when the canvas is
+   * re-rendered with new graph data. */
+  const [edgeTip, setEdgeTip] = useState<{ text: string; x: number; y: number } | null>(
+    null
+  );
+  const onEdgeClick = useCallback(
+    (event: ReactMouseEvent, edge: FlowEdge) => {
+      // Prevent the window click-away listener from immediately closing
+      // the tooltip we're about to open.
+      event.stopPropagation();
+      const source = nodes.find((n) => n.id === edge.source);
+      const target = nodes.find((n) => n.id === edge.target);
+      if (!source || !target) return;
+      const percent = parseEdgePercent(edge.label);
+      const sourceUsers = source.data.users ?? 0;
+      const users = Math.round((sourceUsers * percent) / 100);
+      const verb = TARGET_VERB[target.data.kind] ?? "continued to";
+      const text = `${users.toLocaleString()} users (${percent}%) ${verb} ${target.data.label}.`;
+      const rect = wrapperRef.current?.getBoundingClientRect();
+      // Position relative to the canvas wrapper so the tooltip pans
+      // implicitly with the surrounding layout.
+      setEdgeTip({
+        text,
+        x: event.clientX - (rect?.left ?? 0) + 8,
+        y: event.clientY - (rect?.top ?? 0) + 8,
+      });
+    },
+    [nodes]
+  );
+
+  // Dismiss on Escape / next click / data change.
+  useEffect(() => {
+    if (!edgeTip) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") setEdgeTip(null);
+    };
+    const onClickAway = () => setEdgeTip(null);
+    window.addEventListener("keydown", onKey);
+    // Defer so the click that opened the tooltip doesn't immediately close it.
+    const t = window.setTimeout(
+      () => window.addEventListener("click", onClickAway),
+      0
+    );
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("click", onClickAway);
+      window.clearTimeout(t);
+    };
+  }, [edgeTip]);
+  useEffect(() => setEdgeTip(null), [nodes, edges]);
 
   const focusNodeAt = useCallback(
     (nextSeq: number) => {
@@ -235,6 +320,7 @@ export const GraphCanvas = memo(function GraphCanvas({
           edges={styledEdges}
           nodeTypes={NODE_TYPES}
           edgeTypes={EDGE_TYPES}
+          onEdgeClick={onEdgeClick}
           /* ── Figma-style navigation ── */
           panOnScroll
           panOnDrag
@@ -287,6 +373,21 @@ export const GraphCanvas = memo(function GraphCanvas({
           />
         </ReactFlow>
       </ReactFlowProvider>
+
+      {edgeTip ? (
+        <div
+          role="tooltip"
+          data-export-hide=""
+          // The tooltip is anchored to the click point inside the wrapper.
+          // Token-driven inset values aren't possible with a dynamic position,
+          // so px coords are the irreducible payload — surrounding chrome
+          // (radius, padding, color, shadow, font) all use tokens.
+          style={{ insetInlineStart: edgeTip.x, top: edgeTip.y }}
+          className="pointer-events-none absolute z-30 max-w-[260px] rounded-[var(--radius-md)] border border-[var(--site-border)] bg-[var(--site-surface)] px-[var(--space-3)] py-[var(--space-2)] text-xs leading-relaxed text-[var(--site-fg)] shadow-[var(--shadow-md)]"
+        >
+          {edgeTip.text}
+        </div>
+      ) : null}
 
       {/* Screen-reader summary — never visible, but enumerated for AT users. */}
       <ul className="sr-only" aria-label="Graph node summary">

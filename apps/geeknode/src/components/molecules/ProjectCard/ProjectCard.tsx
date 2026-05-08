@@ -1,5 +1,5 @@
 import { memo, forwardRef, useMemo, useCallback } from "react";
-import { MoreHorizontal, Bookmark } from "lucide-react";
+import { MoreHorizontal, Pin } from "lucide-react";
 import { DropdownMenu } from "@/components/molecules/DropdownMenu/DropdownMenu";
 import { Badge } from "@/components/atoms/Badge/Badge";
 import type { ProjectCardProps } from "./ProjectCard.types";
@@ -105,12 +105,21 @@ export const ProjectCard = memo(
               {initials}
             </span>
           </button>
+          {project.bookmarked ? (
+            <span
+              className="absolute start-[var(--space-2)] top-[var(--space-2)] inline-flex items-center gap-[var(--space-1)] rounded-[var(--radius-pill)] border border-[color-mix(in_oklab,_var(--color-action-primary)_30%,_transparent)] bg-[var(--site-surface)] px-[var(--space-2)] py-[2px] text-[10px] font-medium uppercase tracking-widest text-[var(--color-action-primary)] shadow-[var(--shadow-sm)]"
+              aria-label="Pinned by you"
+            >
+              <Pin size={10} strokeWidth={2} fill="currentColor" aria-hidden="true" />
+              Pinned by you
+            </span>
+          ) : null}
           {/* Bookmark toggle — top-end. Sibling of the thumbnail button so the
               two interactive controls are not nested. */}
           <button
             type="button"
             aria-pressed={project.bookmarked}
-            aria-label={project.bookmarked ? "Remove bookmark" : "Bookmark project"}
+            aria-label={project.bookmarked ? "Unpin project" : "Pin project to top"}
             onClick={handleBookmark}
             className={[
               "absolute end-[var(--space-2)] top-[var(--space-2)]",
@@ -121,10 +130,11 @@ export const ProjectCard = memo(
               "focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-action-primary)]",
             ].join(" ")}
           >
-            <Bookmark
+            <Pin
               size={16}
               strokeWidth={1.75}
               fill={project.bookmarked ? "currentColor" : "none"}
+              className={project.bookmarked ? "text-[var(--color-action-primary)]" : undefined}
             />
           </button>
         </div>

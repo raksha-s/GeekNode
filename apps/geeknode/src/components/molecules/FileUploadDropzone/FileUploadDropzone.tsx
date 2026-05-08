@@ -88,7 +88,6 @@ export const FileUploadDropzone = memo(
       maxSize,
       disabled: processing || remainingSlots === 0,
       multiple: true,
-      noClick: true,
       noKeyboard: true,
     });
 
@@ -103,7 +102,7 @@ export const FileUploadDropzone = memo(
 
     return (
       <div ref={ref} className={className}>
-        <div {...getRootProps()} onClick={open} className={zoneClass}>
+        <div {...getRootProps({ className: zoneClass })}>
           <input {...getInputProps({ "aria-label": "Upload context files" })} />
           <span
             aria-hidden="true"
@@ -119,7 +118,10 @@ export const FileUploadDropzone = memo(
                 Drag &amp; drop files or{" "}
                 <button
                   type="button"
-                  onClick={open}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    open();
+                  }}
                   className="text-[var(--color-action-primary)] underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-action-primary)] rounded-[var(--radius-sm)]"
                 >
                   Browse

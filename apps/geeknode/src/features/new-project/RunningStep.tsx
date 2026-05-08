@@ -1,7 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { AlertCircle, Sparkles } from "lucide-react";
-import { StepperText } from "@/components/molecules/StepperText/StepperText";
 import { useWizardStore } from "@/stores/wizard";
 import { useProjectsStore } from "@/stores/projects";
 import {
@@ -14,13 +13,17 @@ import { analyzeBrief, simulateProject } from "@/lib/api/client";
 import { normaliseScenarios } from "@/features/workspace/normaliseScenarios";
 import { WizardLayout } from "./WizardLayout";
 
-const RUN_STEPS = [
-  { title: "Analyzing UI", description: "Reading screens and extracting intents" },
-  { title: "Mapping intent", description: "Modelling how users approach the flow" },
-  { title: "Simulating behavior", description: "Running scenarios across personas" },
+/* Whimsical loading copy — rotates as the progress bar fills.
+ * One line per quarter of the progress bar (4 lines total). */
+const LOADING_COPY = [
+  "Scratching my AI brains…",
+  "Connecting the dots…",
+  "Asking 1,000 imaginary users for opinions…",
+  "Polishing the verdict…",
 ];
 
-const STEP_DURATION_MS = 1100;
+const RUN_DURATION_MS = 4400;
+const TICK_MS = 100;
 
 /**
  * Heuristic project-name extractor — used as a fallback when /api/analyze
@@ -99,6 +102,9 @@ export const RunningStep = memo(function RunningStep() {
   const reset = useWizardStore((s) => s.reset);
   const createProject = useProjectsStore((s) => s.createProject);
   const ensureWorkspaceContext = useWorkspaceContextStore((s) => s.ensureProject);
+  const setLastSimulationMs = useWorkspaceContextStore(
+    (s) => s.setLastSimulationMs
+  );
   const setScenarioDefinitions = useWorkspaceContextStore(
     (s) => s.setScenarioDefinitions
   );
@@ -107,7 +113,7 @@ export const RunningStep = memo(function RunningStep() {
   const replaceScenarios = useSimulationStore((s) => s.replaceScenarios);
   const resimulate = useSimulationStore((s) => s.resimulate);
 
-  const [stepIdx, setStepIdx] = useState(0);
+  const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const navigatedRef = useRef(false);
@@ -119,7 +125,7 @@ export const RunningStep = memo(function RunningStep() {
 
   const onRetry = useCallback(() => {
     setError(null);
-    setStepIdx(0);
+    setProgress(0);
     setAttempt((a) => a + 1);
   }, []);
 
@@ -127,20 +133,25 @@ export const RunningStep = memo(function RunningStep() {
     if (navigatedRef.current) return;
     let cancelled = false;
     setError(null);
-    setStepIdx(0);
+    setProgress(0);
 
     const totalUsers = wizardConfig.userCount ?? 1000;
     const trimmedContext = context.trim();
 
     const timers: number[] = [];
-    for (let i = 1; i < RUN_STEPS.length; i++) {
-      timers.push(window.setTimeout(() => setStepIdx(i), i * STEP_DURATION_MS));
-    }
+
+    /* Progress ticker — climbs to ~95% over RUN_DURATION_MS while the API
+     * is in flight. The final jump to 100% happens once the API resolves. */
+    const startedAt = performance.now();
+    const tickerId = window.setInterval(() => {
+      const elapsed = performance.now() - startedAt;
+      const pct = Math.min(95, Math.round((elapsed / RUN_DURATION_MS) * 95));
+      setProgress(pct);
+    }, TICK_MS);
+    timers.push(tickerId);
 
     const minDelay = new Promise<void>((resolve) => {
-      timers.push(
-        window.setTimeout(resolve, RUN_STEPS.length * STEP_DURATION_MS)
-      );
+      timers.push(window.setTimeout(resolve, RUN_DURATION_MS));
     });
 
     // No brief → skip the API entirely; create the project with seed data.
@@ -175,17 +186,44 @@ export const RunningStep = memo(function RunningStep() {
         ? crypto.randomUUID()
         : `wizard_${Date.now()}_${Math.random().toString(36).slice(2)}`;
 
-    const simP = simulateProject({
+    /* Wrap simP rejections so they don't trip Promise.all early — the
+     * progress bar must finish (minDelay) before we either navigate to the
+     * project or surface an error. Without this wrap, a fast 404/500 would
+     * blow past the loading state and flash the error screen instantly. */
+    type SimResult =
+      | { ok: true; value: Awaited<ReturnType<typeof simulateProject>> }
+      | { ok: false; error: Error };
+    const simStartedAt = Date.now();
+    let simDurationMs = 0;
+    const simP: Promise<SimResult> = simulateProject({
       projectId: apiTraceId,
       brief: context,
       refinements: [],
       totalUsers,
-    });
+    })
+      .then((value) => {
+        simDurationMs = Date.now() - simStartedAt;
+        return ({ ok: true, value }) as SimResult;
+      })
+      .catch((error: Error) => {
+        simDurationMs = Date.now() - simStartedAt;
+        return ({ ok: false, error }) as SimResult;
+      });
     const analyzeP = analyzeBrief({ brief: context }).catch(() => null);
 
     Promise.all([minDelay, simP, analyzeP])
-      .then(([, simRes, analyzeRes]) => {
+      .then(([, simResult, analyzeRes]) => {
         if (cancelled || navigatedRef.current) return;
+        // Snap the bar to 100% before we either navigate or flip to error.
+        setProgress(100);
+        if (!simResult.ok) {
+          setError(
+            simResult.error?.message?.trim() ||
+              "Couldn't reach the simulation service. Check your connection and try again."
+          );
+          return;
+        }
+        const simRes = simResult.value;
         navigatedRef.current = true;
 
         const projectName =
@@ -202,6 +240,9 @@ export const RunningStep = memo(function RunningStep() {
         if (analyzeRes?.scenarioDefinitions) {
           setScenarioDefinitions(project.id, analyzeRes.scenarioDefinitions);
         }
+        // Record the simulate-call duration so the brief bubble can show
+        // "Simulation Done in Xs ✓" the moment the workspace mounts.
+        setLastSimulationMs(project.id, simDurationMs);
 
         const scenarios = normaliseScenarios(simRes.scenarios, totalUsers);
         // Seed the simulation entry so subsequent store reads find it,
@@ -221,13 +262,6 @@ export const RunningStep = memo(function RunningStep() {
 
         reset();
         navigate({ to: "/projects/$id", params: { id: project.id } });
-      })
-      .catch((err: Error) => {
-        if (cancelled) return;
-        setError(
-          err?.message?.trim() ||
-            "Couldn't reach the simulation service. Check your connection and try again."
-        );
       });
 
     return () => {
@@ -248,6 +282,7 @@ export const RunningStep = memo(function RunningStep() {
     navigate,
     reset,
     setScenarioDefinitions,
+    setLastSimulationMs,
   ]);
 
   return (
@@ -298,17 +333,37 @@ export const RunningStep = memo(function RunningStep() {
               <h1 className="font-display text-[var(--text-3xl)] leading-tight text-[var(--site-fg)]">
                 Running your simulation
               </h1>
-              <p className="text-[var(--text-base)] text-[var(--site-fg-muted)]">
-                Hang tight — this usually takes a few seconds.
+              <p
+                className="text-[var(--text-base)] text-[var(--site-fg-muted)]"
+                aria-live="polite"
+              >
+                {LOADING_COPY[
+                  Math.min(
+                    LOADING_COPY.length - 1,
+                    Math.floor((progress / 100) * LOADING_COPY.length)
+                  )
+                ]}
               </p>
             </div>
-            <div className="w-full max-w-[480px]" aria-live="polite">
-              <StepperText
-                steps={RUN_STEPS}
-                currentStep={stepIdx}
-                orientation="vertical"
-                card
-              />
+            <div className="flex w-full max-w-[480px] flex-col gap-[var(--space-2)]">
+              <div
+                role="progressbar"
+                aria-label="Simulation progress"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={progress}
+                className="relative h-[8px] w-full overflow-hidden rounded-[var(--radius-pill)] bg-[var(--site-bg-muted)]"
+              >
+                <div
+                  className="h-full rounded-[var(--radius-pill)] bg-[var(--color-action-primary)] transition-[width] duration-200 ease-out"
+                  style={{ inlineSize: `${progress}%` }}
+                />
+              </div>
+              <div className="flex justify-end">
+                <span className="font-mono text-[var(--text-xs)] tabular-nums text-[var(--site-fg-muted)]">
+                  {progress}%
+                </span>
+              </div>
             </div>
           </>
         )}

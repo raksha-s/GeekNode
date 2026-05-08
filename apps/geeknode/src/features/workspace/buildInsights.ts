@@ -19,10 +19,10 @@ export const SCENARIO_DISTRIBUTION: Record<ScenarioTag, number> = {
 };
 
 export const SCENARIO_DEFINITIONS: Record<ScenarioTag, string> = {
-  best: "Best case — users with strong intent and no friction; complete the funnel smoothly.",
-  expected: "Expected case — typical mixed traffic with normal effort and average drop-off.",
-  worst: "Worst case — high-effort sessions that accumulate friction and abandon early.",
-  new: "New users — first-time visitors with cold start and unfamiliar with the flow.",
+  best: "Strong intent, no friction — complete the funnel.",
+  expected: "Typical mixed traffic with average drop-off.",
+  worst: "High-effort sessions; friction accumulates, users abandon.",
+  new: "First-time visitors, unfamiliar with the flow.",
 };
 
 /* ─── Product-aware scenario definitions ──────────────────────────────
@@ -36,28 +36,28 @@ type ProductType = "chatbot" | "ecommerce" | "fintech" | "social" | "generic";
 
 const PRODUCT_DEFINITIONS: Record<ProductType, Record<ScenarioTag, string>> = {
   chatbot: {
-    best: "Best case — users successfully resolved their query in the chat.",
-    expected: "Expected case — users got a partial answer or needed a follow-up message.",
-    worst: "Worst case — users abandoned at an early stage or didn't complete the chat query.",
-    new: "New users — first-time users learning the chat interface; some bounce before sending.",
+    best: "Users resolved their query in the chat.",
+    expected: "Users got a partial answer or needed a follow-up.",
+    worst: "Users abandoned early or didn't complete the chat.",
+    new: "First-time users learning the chat; some bounce.",
   },
   ecommerce: {
-    best: "Best case — users completed checkout and confirmed the order.",
-    expected: "Expected case — users browsed and added to cart but bounced before payment.",
-    worst: "Worst case — users abandoned early after landing without engaging with products.",
-    new: "New users — first-time visitors exploring the catalog; high bounce on cold start.",
+    best: "Users completed checkout and confirmed the order.",
+    expected: "Users added to cart but bounced before payment.",
+    worst: "Users abandoned early without engaging with products.",
+    new: "First-time visitors exploring; high cold-start bounce.",
   },
   fintech: {
-    best: "Best case — users completed onboarding/KYC and made their first transaction.",
-    expected: "Expected case — users finished sign-up but stalled before funding the wallet.",
-    worst: "Worst case — users dropped during identity verification or bank linking.",
-    new: "New users — first-time users unfamiliar with KYC; high drop on identity steps.",
+    best: "Users completed KYC and made a first transaction.",
+    expected: "Users finished sign-up but stalled before funding.",
+    worst: "Users dropped during ID verification or bank link.",
+    new: "First-time users unfamiliar with KYC; drop on ID.",
   },
   social: {
-    best: "Best case — users created a post or completed their core social action.",
-    expected: "Expected case — users browsed the feed but didn't engage or post themselves.",
-    worst: "Worst case — users abandoned during sign-up or before completing their profile.",
-    new: "New users — first-time users learning the platform; many leave before posting.",
+    best: "Users created a post or completed the core action.",
+    expected: "Users browsed the feed but didn't engage or post.",
+    worst: "Users abandoned during sign-up or profile setup.",
+    new: "First-time users learning the platform; few post.",
   },
   generic: SCENARIO_DEFINITIONS,
 };
@@ -351,7 +351,9 @@ export function buildCumulativeInsights(
     users: Math.round((percentByTag[tag] / 100) * totalUsers),
   }));
 
-  // Success rate: prefer model output; otherwise weighted average from graphs.
+  // Success rate: prefer model output (server has already rescaled to 0–100);
+  // otherwise weighted average from graphs. Trust the server value — re-applying
+  // a 0–1 rescale here would turn a legitimate `1` (= 1%) into `100`.
   const successRate = cumulative
     ? Math.round(cumulative.successRate)
     : Math.round(
@@ -377,10 +379,10 @@ export function buildCumulativeInsights(
     topDropoff = expected.topDropoff ? { label: expected.topDropoff.label } : undefined;
   }
 
-  // Recommendations: prefer model output, capped at 3 for the panel.
+  // Recommendations: prefer model output, capped at 5 for the panel.
   const recommendations = cumulative
-    ? cumulative.recommendations.slice(0, 3)
-    : Array.from(new Set(tags.flatMap((tag) => RECOS[tag].slice(0, 1)))).slice(0, 3);
+    ? cumulative.recommendations.slice(0, 5)
+    : Array.from(new Set(tags.flatMap((tag) => RECOS[tag].slice(0, 2)))).slice(0, 5);
 
   // Summary: prefer model output.
   const summary = cumulative?.summary ?? composeSummary(expectedGraph, totalUsers);

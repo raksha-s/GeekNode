@@ -10,8 +10,8 @@ import {
   AlertTriangle,
   BarChart3,
   Check,
-  ChevronRight,
   Lightbulb,
+  PanelRightClose,
   Search,
   Settings2,
   Sparkles,
@@ -73,6 +73,10 @@ const SECTION_TITLE =
 const FIELD_LABEL = "text-sm font-medium text-[var(--site-fg)]";
 const VALUE_TEXT = "text-sm text-[var(--site-fg)]";
 const HINT = "text-xs text-[var(--site-fg-muted)]";
+/* Configuration-tab-only smaller variants (Feedback Phase 3 — 2pt smaller). */
+const CFG_SECTION_TITLE =
+  "text-[10px] font-medium uppercase tracking-widest text-[var(--site-fg-muted)]";
+const CFG_VALUE_TEXT = "text-xs text-[var(--site-fg)]";
 const CHIP_BASE =
   "inline-flex items-center gap-[var(--space-2)] rounded-[var(--radius-full)] border px-[var(--space-3)] py-[var(--space-1)] text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-action-primary)]";
 const CHIP_SELECTED =
@@ -155,7 +159,7 @@ export const RightPanel = memo(function RightPanel({
           />
           <TabButton
             id="configuration"
-            label="Configuration"
+            label="Customize"
             icon={Settings2}
             active={tab === "configuration"}
             onClick={() => setTab("configuration")}
@@ -168,7 +172,7 @@ export const RightPanel = memo(function RightPanel({
             aria-label="Collapse configuration panel"
             className="grid h-7 w-7 place-items-center rounded-[var(--radius-md)] text-[var(--site-fg-muted)] transition-colors hover:bg-[var(--site-bg-muted)] hover:text-[var(--site-fg)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-action-primary)]"
           >
-            <ChevronRight size={14} strokeWidth={1.75} />
+            <PanelRightClose size={14} strokeWidth={1.75} aria-hidden="true" />
           </button>
         ) : null}
       </header>
@@ -205,8 +209,8 @@ export const RightPanel = memo(function RightPanel({
             disabled={!config}
             className={[
               "inline-flex w-full items-center justify-center gap-[var(--space-2)]",
-              "rounded-[var(--gn-btn-radius)] px-[var(--space-4)] py-[var(--space-3)]",
-              "text-sm font-medium text-[var(--site-fg)]",
+              "rounded-[var(--radius-pill)] px-[var(--space-4)] py-[var(--space-3)]",
+              "text-xs font-medium text-[var(--site-fg)]",
               "bg-[color-mix(in_oklab,_var(--color-light-violet)_55%,_var(--site-surface))]",
               "border border-[color-mix(in_oklab,_var(--color-light-violet)_70%,_transparent)]",
               "transition-colors hover:bg-[color-mix(in_oklab,_var(--color-light-violet)_70%,_var(--site-surface))]",
@@ -215,7 +219,7 @@ export const RightPanel = memo(function RightPanel({
             ].join(" ")}
           >
             <Settings2 size={14} strokeWidth={1.75} aria-hidden="true" />
-            Manage Configuration
+            Manage
           </button>
         </div>
       ) : null}
@@ -357,12 +361,6 @@ const InsightsTab = memo(function InsightsTab({
         </div>
       </section>
 
-      {/* Plain-English funnel summary */}
-      <section className="flex flex-col gap-[var(--space-3)]">
-        <h3 className={SECTION_TITLE}>Summary</h3>
-        <p className="text-sm leading-relaxed text-[var(--site-fg)]">{insights.summary}</p>
-      </section>
-
       {/* Distribution across scenarios with one-line definitions */}
       <section className="flex flex-col gap-[var(--space-3)]">
         <h3 className={SECTION_TITLE}>Outcome distribution</h3>
@@ -397,7 +395,7 @@ const InsightsTab = memo(function InsightsTab({
                   }}
                 />
               </div>
-              <p className="text-xs leading-relaxed text-[var(--site-fg-muted)]">
+              <p className="line-clamp-2 text-xs leading-snug text-[var(--site-fg-muted)]">
                 {insights.definitions[tag]}
               </p>
             </li>
@@ -469,7 +467,7 @@ const InsightsTab = memo(function InsightsTab({
               >
                 {i + 1}
               </span>
-              <span className="text-sm leading-relaxed text-[var(--site-fg)]">{rec}</span>
+              <span className="text-sm leading-snug text-[var(--site-fg)]">{rec}</span>
             </li>
           ))}
         </ol>
@@ -489,8 +487,8 @@ interface SummaryRowProps {
 const SummaryRow = memo(function SummaryRow({ label, value }: SummaryRowProps) {
   return (
     <div className="flex flex-col gap-[var(--space-1)] border-b border-[var(--site-border)] px-[var(--space-4)] py-[var(--space-3)]">
-      <span className={SECTION_TITLE}>{label}</span>
-      <div className={VALUE_TEXT}>{value}</div>
+      <span className={CFG_SECTION_TITLE}>{label}</span>
+      <div className={CFG_VALUE_TEXT}>{value}</div>
     </div>
   );
 });
@@ -618,7 +616,7 @@ const ConfigEditorModal = memo(function ConfigEditorModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-[var(--gn-btn-radius)] border border-[var(--site-border)] bg-[var(--site-surface)] px-[var(--space-4)] py-[var(--space-2)] text-sm font-medium text-[var(--site-fg)] transition-colors hover:bg-[var(--site-bg-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-action-primary)]"
+              className="rounded-[var(--radius-pill)] border border-[var(--site-border)] bg-[var(--site-surface)] px-[var(--space-4)] py-[var(--space-2)] text-sm font-medium text-[var(--site-fg)] transition-colors hover:bg-[var(--site-bg-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-action-primary)]"
             >
               Close
             </button>
@@ -627,7 +625,7 @@ const ConfigEditorModal = memo(function ConfigEditorModal({
               onClick={() => onApply(draft)}
               disabled={!isDirty || isResimulating}
               aria-busy={isResimulating}
-              className="inline-flex items-center gap-[var(--space-2)] rounded-[var(--gn-btn-radius)] bg-[var(--color-action-primary)] px-[var(--space-4)] py-[var(--space-2)] text-sm font-medium text-white transition-colors hover:bg-[var(--color-action-primary-hover)] disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-action-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--site-surface)]"
+              className="gn-btn-gradient inline-flex items-center gap-[var(--space-2)] rounded-[var(--radius-pill-cta,var(--radius-pill))] px-[var(--space-4)] py-[var(--space-2)] text-[13px] font-semibold leading-none disabled:cursor-not-allowed"
             >
               <Sparkles
                 size={14}
