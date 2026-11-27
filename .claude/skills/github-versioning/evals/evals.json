@@ -1,0 +1,44 @@
+{
+  "skill_name": "github-versioning",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "hey can you push my latest changes? I tweaked the hover animation on the dashboard cards and adjusted the spacing on the left panel. I think this is a minor thing, not sure if it needs a version number",
+      "expected_output": "Claude runs the safety scan first, shows the diff in plain language, suggests a 'design(dashboard)' style commit message, asks for confirmation, then commits and pushes. Explains patch vs minor versioning in plain terms.",
+      "files": [],
+      "expectations": [
+        "Claude runs the secret scan (git diff grep) before any git add or commit",
+        "Claude shows the diff with git diff --stat and asks for confirmation before committing",
+        "Claude writes a commit message using Conventional Commits format (design or feat type with scope)",
+        "Claude asks the user to confirm the commit message before running git commit",
+        "Claude explains the difference between a patch and a named release without assuming she knows SemVer"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "I fixed the bug where the simulate API was crashing when you submitted an empty brief. Push it as v1.0.1 please",
+      "expected_output": "Claude runs safety checks, shows what changed, writes a fix(simulate) commit message, pushes, creates and pushes the v1.0.1 tag, and gives a link to create a release.",
+      "files": [],
+      "expectations": [
+        "Claude runs the secret scan before any staging",
+        "Claude uses 'fix' as the commit type and 'simulate' as the scope",
+        "Claude creates a git tag v1.0.1 with an annotated message",
+        "Claude pushes the tag with git push origin v1.0.1",
+        "Claude provides the GitHub link and suggests creating release notes"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "push to github",
+      "expected_output": "Even with a minimal prompt, Claude follows the full workflow: asks what changed and if it's a version, runs safety scan, shows diff, asks for a meaningful commit message, and confirms before pushing. Does not silently run git add -A and push.",
+      "files": [],
+      "expectations": [
+        "Claude asks what changed before doing anything (does not immediately run git commands)",
+        "Claude runs the secret scan as part of the workflow",
+        "Claude does not use a vague commit message like 'update' or 'changes'",
+        "Claude shows git diff --stat and waits for confirmation",
+        "Claude follows the full 6-step workflow even with a terse prompt"
+      ]
+    }
+  ]
+}

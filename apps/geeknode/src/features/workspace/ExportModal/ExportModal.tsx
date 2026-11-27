@@ -525,10 +525,9 @@ function renderInsightsTextPage(
  * Three formats:
  *   - TXT  — structured plain-text summary
  *   - JSON — full graph + insights payload (round-trippable)
- *   - PDF  — two-page report: page 1 = fitted graph (controls/minimap
- *            hidden via .geeknode-exporting class); page 2 = a dedicated
- *            <InsightsReport> rendered off-screen at 1200px wide so every
- *            section fits without scrolling.
+ *   - PDF  — page 1 = fitted graph raster (controls/minimap hidden via
+ *            .geeknode-exporting class); page 2+ = insights drawn natively
+ *            with jsPDF text, auto-paginated.
  */
 export const ExportModal = memo(function ExportModal(props: ExportModalProps) {
   const { isOpen, onClose, projectName, sim, totalUsers, briefContext, refinements } = props;

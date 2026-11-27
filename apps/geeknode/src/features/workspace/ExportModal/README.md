@@ -6,7 +6,7 @@ Phase 9 export surface. Replaces the Export button's inline JSON download with a
 |---|---|
 | **TXT** | Structured plain-text summary (project meta, success rate, summary, distribution, friction/dropoff, recommendations, nodes, edges). |
 | **JSON** | `{ meta, brief, nodes, edges, insights, scenarios, cumulative }` — round-trippable payload. |
-| **PDF** | Two-page report. Page 1: graph canvas (xyflow controls + minimap hidden, fitView called before capture). Page 2: a dedicated `<InsightsReport>` rendered off-screen at 1200px wide, containing all insight sections (success rate, summary, full distribution with bars + scenario definitions, where users struggle, recommendations). |
+| **PDF** | Two-page report. Page 1: graph canvas (xyflow controls + minimap hidden, fitView called before capture). Page 2+: insights drawn natively with jsPDF text/lines (success rate, summary, distribution + definitions, where users struggle, recommendations, per-scenario breakdown, brief, refinements), auto-paginated. |
 
 ## Filename pattern
 
@@ -22,7 +22,7 @@ The PDF path queries:
 
 - `[data-export-target="graph"]` — the graph canvas wrapper (set by `ProjectWorkspace`)
 
-The insights page is captured from a portal-mounted `<InsightsReport>` rendered off-screen during capture, then unmounted.
+The insights pages are drawn directly by `renderInsightsTextPage()` (no rasterisation).
 
 ## Graph capture details
 
@@ -31,7 +31,7 @@ The insights page is captured from a portal-mounted `<InsightsReport>` rendered 
 
 ## Insights page details
 
-`InsightsReport` is a print-quality layout (separate file, same folder) that mirrors the on-screen Insights tab but at fixed 1200px width with no scroll. Includes header strip with project meta, success-rate hero, summary, full distribution bars, friction + drop-off cards, recommendations, and a generated-by footer.
+`InsightsReport.tsx` is kept only as a Storybook reference layout; it is not mounted during export.
 
 ## Theme
 
