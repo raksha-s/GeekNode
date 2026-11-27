@@ -12,7 +12,7 @@ export default meta;
 type Story = StoryObj<typeof FileUploadDropzone>;
 
 export const Empty: Story = {
-  render: () => {
+  render: function Render() {
     const [files, setFiles] = useState<UploadedFile[]>([]);
     return (
       <div className="max-w-[640px]">

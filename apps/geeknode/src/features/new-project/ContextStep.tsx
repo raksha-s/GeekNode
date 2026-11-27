@@ -24,7 +24,6 @@ export const ContextStep = memo(function ContextStep() {
   const [figmaValue, setFigmaValue] = useState(initialFigma);
   const [submitted, setSubmitted] = useState(false);
 
-  const trimmedLen = contextValue.trim().length;
   const hasFiles = files.length > 0;
 
   const parsed = contextSchema.safeParse({ context: contextValue, figmaUrl: figmaValue });

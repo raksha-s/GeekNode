@@ -13,7 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import type { FileChipProps, FileChipStatus } from "./FileChip.types";
+import type { FileChipProps } from "./FileChip.types";
 
 /* ─── Helpers ─────────────────────────────────────────────────────────────── */
 

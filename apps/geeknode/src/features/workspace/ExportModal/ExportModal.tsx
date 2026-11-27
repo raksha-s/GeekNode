@@ -613,7 +613,7 @@ export const ExportModal = memo(function ExportModal(props: ExportModalProps) {
     } finally {
       setBusy(false);
     }
-  }, [format, props, projectName, scenario, lastRunAt, onClose]);
+  }, [format, props, projectName, scenario, lastRunAt, onClose, sim, totalUsers, briefContext, refinements]);
 
   return (
     <>

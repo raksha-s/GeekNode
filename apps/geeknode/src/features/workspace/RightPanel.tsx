@@ -71,7 +71,6 @@ const MAX_USERS = 100_000;
 const SECTION_TITLE =
   "text-xs font-medium uppercase tracking-widest text-[var(--site-fg-muted)]";
 const FIELD_LABEL = "text-sm font-medium text-[var(--site-fg)]";
-const VALUE_TEXT = "text-sm text-[var(--site-fg)]";
 const HINT = "text-xs text-[var(--site-fg-muted)]";
 /* Configuration-tab-only smaller variants (Feedback Phase 3 — 2pt smaller). */
 const CFG_SECTION_TITLE =

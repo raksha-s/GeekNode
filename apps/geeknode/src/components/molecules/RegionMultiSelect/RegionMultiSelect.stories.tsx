@@ -12,7 +12,7 @@ export default meta;
 type Story = StoryObj<typeof RegionMultiSelect>;
 
 export const Default: Story = {
-  render: () => {
+  render: function Render() {
     const [regions, setRegions] = useState<string[]>([]);
     const [global, setGlobal] = useState(true);
     return (
