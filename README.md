@@ -254,7 +254,6 @@ For security vulnerability reporting and best practices, see [`SECURITY.md`](SEC
 
 ## Docs
 
-- [`SIMIC_BUILD_BRIEF.md`](SIMIC_BUILD_BRIEF.md) — canonical build brief (phases 0→11)
 - [`DECISIONS.md`](DECISIONS.md) — locked architecture decisions and forced moves
 - [`BLOCKERS.md`](BLOCKERS.md) — current blockers (if any)
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — dev workflow, code standards, PR rules
