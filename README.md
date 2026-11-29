@@ -244,6 +244,14 @@ The site is publicly reachable but the cost surface (any handler that calls Clau
 
 **Backstop you must keep enabled:** an [Anthropic spending cap](https://console.anthropic.com/settings/limits). The password gate stops casual abuse; the spending cap is what bounds worst-case loss if the password leaks.
 
+## Security
+
+For security vulnerability reporting and best practices, see [`SECURITY.md`](SECURITY.md). Key points:
+
+- **Never commit credentials** to any branch (`.env` files are gitignored).
+- **Anthropic SDK is server-side only** — all calls go through `/api/**` Edge Functions.
+- **Report vulnerabilities privately** at rakshakaranth.s@gmail.com instead of opening public issues.
+
 ## Docs
 
 - [`SIMIC_BUILD_BRIEF.md`](SIMIC_BUILD_BRIEF.md) — canonical build brief (phases 0→11)
